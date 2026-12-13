@@ -113,8 +113,9 @@ func templatesTools() []tool {
 			Toolset:        ToolsetTemplates,
 			RequiredScopes: []string{"templates:delete"},
 			Annotations:    annDestructive(),
-		}, "Deletes a transactional template; sends of it fail from then on. Use it only when the user asks to "+
-			"remove the template. The result is AhaSend's confirmation.",
+		}, "Deletes a transactional template; sends of it fail from then on. A template that an automation uses "+
+			"cannot be deleted, and the refusal names the automations. Use it only when the user asks to remove "+
+			"the template. The result is AhaSend's confirmation.",
 			deleteTemplate),
 		newTool(ToolInfo{
 			Name:           "discard_template_draft",
@@ -216,7 +217,8 @@ func templatesTools() []tool {
 			Toolset:        ToolsetTemplates,
 			RequiredScopes: []string{"templates:delete", "campaigns:read"},
 			Annotations:    annDestructive(),
-		}, "Deletes a campaign template. Campaigns made from it keep their own copies. Use it only when the user "+
+		}, "Deletes a campaign template. Campaigns made from it keep their own copies. A template that an "+
+			"automation uses cannot be deleted, and the refusal names the automations. Use it only when the user "+
 			"asks to remove the template. The result is AhaSend's confirmation.",
 			deleteCampaignTemplate),
 	}

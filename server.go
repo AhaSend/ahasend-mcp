@@ -35,8 +35,8 @@ type Options struct {
 	Scopes               []string // the key's v2 scopes; nil: unknown, list every tool
 	Toolsets             []string // nil: every toolset
 	ReadOnly             bool
-	DashboardBaseURL     string   // for the campaign confirmation link
-	ConfirmationKey      []byte   // HMAC key for campaign confirmation, at least 32 bytes
+	DashboardBaseURL     string   // for the dashboard links of campaign sends and automation publishes and resumes
+	ConfirmationKey      []byte   // HMAC key that signs the questions of campaign sends and automation publishes and resumes, at least 32 bytes
 	Stateless            bool     // true when served statelessly (hosted)
 	MaxRecipientsPerSend int      // 0: 50
 	ReadInbound          bool     // true: message tools also return received email

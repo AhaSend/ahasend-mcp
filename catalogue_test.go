@@ -35,6 +35,19 @@ func TestCatalogueToolsHaveDescriptions(t *testing.T) {
 	}
 }
 
+func TestDestructiveToolsSayOnlyWhenTheUserAsks(t *testing.T) {
+	descriptions := map[string]string{}
+	for _, tl := range allTools() {
+		descriptions[tl.info.Name] = tl.mcpTool(&toolEnv{}).Description
+	}
+	for _, name := range []string{
+		"delete_contact_field", "delete_automation", "pause_automation", "stop_automation", "cancel_automation_runs",
+		"cancel_automation_run", "delete_event_name",
+	} {
+		assert.Contains(t, descriptions[name], "Use it only when the user asks", name)
+	}
+}
+
 // annotations is the four hint values of a tool.
 type annotations struct {
 	readOnly, destructive, idempotent, openWorld bool
@@ -112,6 +125,10 @@ func TestCatalogueScopesAndAnnotations(t *testing.T) {
 		{"preview_segment", ToolsetAudience, []string{"segments:read", "contacts:read"}, read},
 		{"list_segment_contacts", ToolsetAudience, []string{"segments:read", "contacts:read"}, read},
 		{"list_contact_segments", ToolsetAudience, []string{"segments:read", "contacts:read"}, read},
+		{"list_contact_fields", ToolsetAudience, []string{"contact-fields:read"}, read},
+		{"create_contact_field", ToolsetAudience, []string{"contact-fields:write"}, write},
+		{"update_contact_field", ToolsetAudience, []string{"contact-fields:write"}, write},
+		{"delete_contact_field", ToolsetAudience, []string{"contact-fields:delete"}, destructive},
 		{"list_campaigns", ToolsetCampaigns, []string{"campaigns:read"}, read},
 		{"get_campaign", ToolsetCampaigns, []string{"campaigns:read"}, read},
 		{"create_campaign", ToolsetCampaigns, []string{"campaigns:write"}, write},
@@ -124,6 +141,33 @@ func TestCatalogueScopesAndAnnotations(t *testing.T) {
 		{"unschedule_campaign", ToolsetCampaigns, []string{"campaigns:send"}, write},
 		{"get_campaign_stats", ToolsetCampaigns, []string{"campaigns:read"}, read},
 		{"list_campaign_recipients", ToolsetCampaigns, []string{"campaigns:read"}, read},
+		{"list_automations", ToolsetAutomations, []string{"automations:read"}, read},
+		{"get_automation", ToolsetAutomations, []string{"automations:read"}, read},
+		{"create_automation", ToolsetAutomations, []string{"automations:write"}, write},
+		{"update_automation", ToolsetAutomations, []string{"automations:write"}, write},
+		{"delete_automation", ToolsetAutomations, []string{"automations:delete"}, destructive},
+		{"publish_automation", ToolsetAutomations, []string{"automations:write", "automations:read"}, writeOpen},
+		{"pause_automation", ToolsetAutomations, []string{"automations:write"}, destructive},
+		{"resume_automation", ToolsetAutomations, []string{"automations:write", "automations:read"}, writeOpen},
+		{"stop_automation", ToolsetAutomations, []string{"automations:write"}, destructive},
+		{"cancel_automation_runs", ToolsetAutomations, []string{"automations:write"}, destructive},
+		{"list_automation_versions", ToolsetAutomations, []string{"automations:read"}, read},
+		{"get_automation_stats", ToolsetAutomations, []string{"automations:read"}, read},
+		{"preview_automation", ToolsetAutomations, []string{"automations:read", "contacts:read"}, read},
+		{"simulate_automation", ToolsetAutomations, []string{"automations:read", "contacts:read"}, read},
+		{"list_automation_runs", ToolsetAutomations, []string{"automations:read", "contacts:read"}, read},
+		{"get_automation_run", ToolsetAutomations, []string{"automations:read", "contacts:read"}, read},
+		{"list_contact_automation_runs", ToolsetAutomations, []string{"automations:read", "contacts:read"}, read},
+		{"start_automation_test_run", ToolsetAutomations, []string{"automations:write", "contacts:read"}, writeOpen},
+		{"skip_automation_run_wait", ToolsetAutomations, []string{"automations:write"}, writeOpen},
+		{"send_automation_run_event", ToolsetAutomations, []string{"automations:write"}, writeOpen},
+		{"cancel_automation_run", ToolsetAutomations, []string{"automations:write"}, destructive},
+		{"send_event", ToolsetAutomations, []string{"events:send"}, writeOpen},
+		{"list_events", ToolsetAutomations, []string{"events:read", "contacts:read"}, read},
+		{"list_event_names", ToolsetAutomations, []string{"events:read"}, read},
+		{"get_event_name", ToolsetAutomations, []string{"events:read"}, read},
+		{"save_event_name", ToolsetAutomations, []string{"events:write"}, writeIdem},
+		{"delete_event_name", ToolsetAutomations, []string{"events:delete"}, destructive},
 		{"get_account", ToolsetManagement, []string{"accounts:read"}, read},
 		{"list_webhooks", ToolsetManagement, []string{"webhooks:read"}, read},
 		{"get_webhook", ToolsetManagement, []string{"webhooks:read"}, read},
@@ -180,16 +224,26 @@ func TestOfferedScopes(t *testing.T) {
 	offered := OfferedScopes()
 	assert.Equal(t, []string{
 		"accounts:read",
+		"automations:delete",
+		"automations:read",
+		"automations:write",
 		"campaigns:delete",
 		"campaigns:read",
 		"campaigns:send",
 		"campaigns:write",
+		"contact-fields:delete",
+		"contact-fields:read",
+		"contact-fields:write",
 		"contacts:delete",
 		"contacts:read",
 		"contacts:write",
 		"domains:delete:all",
 		"domains:read",
 		"domains:write",
+		"events:delete",
+		"events:read",
+		"events:send",
+		"events:write",
 		"lists:delete",
 		"lists:read",
 		"lists:write",

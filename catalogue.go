@@ -15,13 +15,14 @@ const (
 	ToolsetTemplates   = "templates"
 	ToolsetAudience    = "audience"
 	ToolsetCampaigns   = "campaigns"
+	ToolsetAutomations = "automations"
 	ToolsetManagement  = "management"
 )
 
 // toolsets lists every toolset, in catalogue order.
 var toolsets = []string{
 	ToolsetSending, ToolsetDiagnostics, ToolsetDomains,
-	ToolsetTemplates, ToolsetAudience, ToolsetCampaigns, ToolsetManagement,
+	ToolsetTemplates, ToolsetAudience, ToolsetCampaigns, ToolsetAutomations, ToolsetManagement,
 }
 
 // ToolInfo describes one tool of the catalogue.
@@ -72,7 +73,10 @@ func allTools() []tool {
 	tools = append(tools, templatesTools()...)
 	tools = append(tools, audienceTools()...)
 	tools = append(tools, segmentsTools()...)
+	tools = append(tools, contactFieldsTools()...)
 	tools = append(tools, campaignsTools()...)
+	tools = append(tools, automationsTools()...)
+	tools = append(tools, eventsTools()...)
 	tools = append(tools, managementTools()...)
 	return tools
 }

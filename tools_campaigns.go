@@ -77,8 +77,9 @@ func campaignsTools() []tool {
 			Toolset:        ToolsetCampaigns,
 			RequiredScopes: []string{"campaigns:delete"},
 			Annotations:    annDestructive(),
-		}, "Deletes a draft campaign with its design; a campaign that is not a draft cannot be deleted. Use it "+
-			"only when the user asks to remove the campaign. The result is AhaSend's confirmation.",
+		}, "Deletes a draft campaign with its design. A campaign that is not a draft cannot be deleted, nor one "+
+			"that a live segment or an automation refers to, and the refusal names them. Use it only when the user "+
+			"asks to remove the campaign. The result is AhaSend's confirmation.",
 			deleteCampaign),
 		newTool(ToolInfo{
 			Name:           "duplicate_campaign",

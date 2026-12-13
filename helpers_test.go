@@ -105,12 +105,31 @@ func (f *fakeAPI) onlyCall(t *testing.T) recordedRequest {
 // client-side rate limits.
 func testClient(t *testing.T, baseURL string) *api.APIClient {
 	t.Helper()
+	return testClientWithRetry(t, baseURL, api.RetryConfig{Enabled: false})
+}
+
+// testClientWithRetries returns an ahasend-go client for baseURL that
+// retries a failed request three times, 1 ms apart, without client-side rate
+// limits.
+func testClientWithRetries(t *testing.T, baseURL string) *api.APIClient {
+	t.Helper()
+	return testClientWithRetry(t, baseURL, api.RetryConfig{
+		Enabled:         true,
+		MaxRetries:      3,
+		BackoffStrategy: api.BackoffConstant,
+		BaseDelay:       time.Millisecond,
+		MaxDelay:        time.Millisecond,
+	})
+}
+
+func testClientWithRetry(t *testing.T, baseURL string, retry api.RetryConfig) *api.APIClient {
+	t.Helper()
 	u, err := url.Parse(baseURL)
 	require.NoError(t, err)
 	return api.NewAPIClient(
 		api.WithAPIKey("aha-sk-test"),
 		api.WithRateLimit(false),
-		api.WithRetryConfig(api.RetryConfig{Enabled: false}),
+		api.WithRetryConfig(retry),
 		api.WithHTTPClient(&http.Client{Timeout: 5 * time.Second}),
 		func(cfg *api.Configuration) {
 			cfg.Scheme = u.Scheme
@@ -205,6 +224,14 @@ func listedNames(t *testing.T, cs *mcp.ClientSession) []string {
 		names = append(names, tl.Name)
 	}
 	return names
+}
+
+// listedWith lists the tools of a connection whose key holds scopes.
+func listedWith(t *testing.T, scopes ...string) []string {
+	t.Helper()
+	opts := testOptions(t, newFakeAPI(t))
+	opts.Scopes = scopes
+	return listedNames(t, connect(t, opts))
 }
 
 // toolNames lists the catalogue's tool names, optionally only one toolset's.
@@ -335,9 +362,13 @@ type toolCase struct {
 	wantQuery map[string]string
 	noQuery   []string       // query parameters that must be absent
 	wantBody  map[string]any // nil: no body
-	status    int            // 0: 200
-	resp      any
-	check     func(t *testing.T, out map[string]any)
+	// wantHeader holds request headers and their values; noHeader the
+	// request headers that must be absent.
+	wantHeader map[string]string
+	noHeader   []string
+	status     int // 0: 200
+	resp       any
+	check      func(t *testing.T, out map[string]any)
 }
 
 // runToolCases runs each case in a subtest named after its tool.
@@ -366,6 +397,12 @@ func runToolCases(t *testing.T, cases []toolCase) {
 				assert.NotContains(t, req.Query, k, "query %s is not sent", k)
 			}
 			assert.Equal(t, tc.wantBody, req.Body)
+			for k, v := range tc.wantHeader {
+				assert.Equal(t, v, req.Header.Get(k), "header %s", k)
+			}
+			for _, k := range tc.noHeader {
+				assert.Empty(t, req.Header.Values(k), "header %s is not sent", k)
+			}
 			if tc.check != nil {
 				tc.check(t, out)
 			}
@@ -425,7 +462,8 @@ func campaignTemplateJSON() map[string]any {
 func contactJSON() map[string]any {
 	return map[string]any{
 		"object": "contact", "id": testContactID, "created_at": fixtureTime, "updated_at": fixtureTime,
-		"email": "ann@example.org", "first_name": "Ann", "last_name": "Lee", "status": "enabled", "status_reason": "",
+		"email": "ann@example.org", "external_id": "crm-1042", "first_name": "Ann", "last_name": "Lee", "language": "de",
+		"status": "enabled", "status_reason": "",
 		"unsubscribed": false, "unsubscribed_at": nil, "attributes": map[string]any{"plan": "pro"},
 		"validation_status": "valid", "last_validated_at": nil,
 	}

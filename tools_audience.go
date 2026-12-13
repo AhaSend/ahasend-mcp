@@ -10,6 +10,11 @@ import (
 	"github.com/google/uuid"
 )
 
+// automationRunsNote says that a change of the audience can start runs of
+// automations. Each tool that makes such a change holds it.
+const automationRunsNote = "A change of a contact, of a list membership or of a segment's members can start runs " +
+	"of live automations, which can send email."
+
 func audienceTools() []tool {
 	return []tool{
 		newTool(ToolInfo{
@@ -18,10 +23,10 @@ func audienceTools() []tool {
 			Toolset:        ToolsetAudience,
 			RequiredScopes: []string{"contacts:read"},
 			Annotations:    annRead(),
-		}, "Lists the contacts of this account, newest first, with their names, status, subscription state, "+
-			"validation state and custom attributes. Use it to find contacts; filter by exact email, status, "+
-			"subscription state or creation time. list_contact_lists shows a contact's lists. The result holds "+
-			"one page and a next_cursor for the page after it.",
+		}, "Lists the contacts of this account, newest first, with their names, external ID, language, status, "+
+			"subscription state, validation state and custom attributes. Use it to find contacts; filter by exact "+
+			"email, exact external ID, status, subscription state or creation time. list_contact_lists shows a "+
+			"contact's lists. The result holds one page and a next_cursor for the page after it.",
 			listContacts),
 		newTool(ToolInfo{
 			Name:           "get_contact",
@@ -29,8 +34,9 @@ func audienceTools() []tool {
 			Toolset:        ToolsetAudience,
 			RequiredScopes: []string{"contacts:read"},
 			Annotations:    annRead(),
-		}, "Returns one contact, found by ID or email address, with its names, status, subscription state, "+
-			"validation state and custom attributes. Use it to check a contact before changing it.",
+		}, "Returns one contact, found by ID or email address, with its names, external ID, language, status, "+
+			"subscription state, validation state and custom attributes. Use it to check a contact before "+
+			"changing it.",
 			getContact),
 		newTool(ToolInfo{
 			Name:           "create_contact",
@@ -40,8 +46,8 @@ func audienceTools() []tool {
 			Annotations:    annWrite(),
 		}, "Creates one contact, on no list. Use it to add a single person; upsert_contacts adds or updates many "+
 			"at once, and add_contacts_to_list or upsert_list_contact puts contacts on a list. Custom attributes "+
-			"must match the attribute definitions made in the dashboard. An address that is already a contact "+
-			"is refused. The result is the new contact.",
+			"must match the account's contact fields, which list_contact_fields lists. An address that is "+
+			"already a contact is refused. "+automationRunsNote+" The result is the new contact.",
 			createContact),
 		newTool(ToolInfo{
 			Name:           "upsert_contacts",
@@ -51,9 +57,9 @@ func audienceTools() []tool {
 			Annotations:    annWrite(),
 		}, "Creates or updates up to 1,000 contacts in one call, matched by email address; it puts no contact on "+
 			"a list. Use it to import contacts. For an existing contact, only the fields given change, and "+
-			"attributes are merged, with a null value removing that attribute. The result counts the created, "+
-			"updated and failed entries and gives each entry's outcome in input order, with the reason for "+
-			"each failure.",
+			"attributes are merged, with a null value removing that attribute. "+automationRunsNote+" The result "+
+			"counts the created, updated and failed entries and gives each entry's outcome in input order, with "+
+			"the reason for each failure.",
 			upsertContacts),
 		newTool(ToolInfo{
 			Name:           "update_contact",
@@ -64,7 +70,8 @@ func audienceTools() []tool {
 		}, "Changes one contact, found by ID or email address. Use it to correct a contact's details or "+
 			"status. Only the fields given change; attributes are "+
 			"merged, with a null value removing that attribute. Setting unsubscribed to false subscribes the "+
-			"contact again, which is right only when the contact asked for it. The result is the changed contact.",
+			"contact again, which is right only when the contact asked for it. "+automationRunsNote+" The result is "+
+			"the changed contact.",
 			updateContact),
 		newTool(ToolInfo{
 			Name:           "delete_contact",
@@ -74,8 +81,9 @@ func audienceTools() []tool {
 			Annotations:    annDestructive(),
 		}, "Deletes one contact, found by ID or email address, for good, with all its list memberships, "+
 			"including unsubscribed and complained ones, so an address added again is not known to have "+
-			"unsubscribed. Use it only when the user asks to remove the contact; to stop campaigns to it, "+
-			"unsubscribe it with update_contact instead. The result is AhaSend's confirmation.",
+			"unsubscribed. Its automation runs go with it, and its stored events after it. Use it only when the "+
+			"user asks to remove the contact; to stop campaigns to it, unsubscribe it with update_contact instead. "+
+			"The result is AhaSend's confirmation.",
 			deleteContact),
 		newTool(ToolInfo{
 			Name:           "list_contact_lists",
@@ -134,8 +142,10 @@ func audienceTools() []tool {
 			Toolset:        ToolsetAudience,
 			RequiredScopes: []string{"lists:delete"},
 			Annotations:    annDestructive(),
-		}, "Deletes a contact list; its contacts stay in the account. A list that a campaign still needs cannot "+
-			"be deleted. Use it only when the user asks to remove the list. The result is AhaSend's confirmation.",
+		}, "Deletes a contact list; its contacts stay in the account. A list that a campaign still needs, "+
+			"included or excluded, that a live segment refers to in a list condition, or that an automation uses "+
+			"cannot be deleted, and the refusal names the segments and the automations. Use it only when the user "+
+			"asks to remove the list. The result is AhaSend's confirmation.",
 			deleteList),
 		newTool(ToolInfo{
 			Name:           "list_list_contacts",
@@ -158,8 +168,8 @@ func audienceTools() []tool {
 			"Use it to fill a list for a campaign. "+
 			"Contacts must exist first; create them with create_contact or upsert_contacts. A contact already on "+
 			"the list is left as it is: its entry is already_member, and its subscription_status shows whether "+
-			"it will get campaigns. The result counts the added, skipped and failed entries and gives each "+
-			"entry's outcome in input order, with the reason for each failure.",
+			"it will get campaigns. "+automationRunsNote+" The result counts the added, skipped and failed entries "+
+			"and gives each entry's outcome in input order, with the reason for each failure.",
 			addContactsToList),
 		newTool(ToolInfo{
 			Name:           "upsert_list_contact",
@@ -171,7 +181,7 @@ func audienceTools() []tool {
 			"on that list. Use it for one contact; add_contacts_to_list adds many. Without subscription_status a new member is confirmed and another member's status "+
 			"is left as it is. Use unsubscribed to stop campaigns from this list while keeping the record. A "+
 			"complained membership (the contact reported spam) cannot be changed: every call for it is refused. "+
-			"The result is the membership.",
+			automationRunsNote+" The result is the membership.",
 			upsertListContact),
 		newTool(ToolInfo{
 			Name:           "remove_contact_from_list",
@@ -181,8 +191,8 @@ func audienceTools() []tool {
 			Annotations:    annDestructive(),
 		}, "Removes one contact, by ID or email address, from a list, and forgets any unsubscribe that "+
 			"membership recorded. To stop campaigns from the list but keep the unsubscribe, use "+
-			"upsert_list_contact with unsubscribed instead. A complained membership cannot be removed. The "+
-			"result is AhaSend's confirmation.",
+			"upsert_list_contact with unsubscribed instead. A complained membership cannot be removed. "+
+			automationRunsNote+" The result is AhaSend's confirmation.",
 			removeContactFromList),
 	}
 }
@@ -197,19 +207,44 @@ func contactRef(value string) (string, error) {
 	return value, nil
 }
 
+// contactKeys name a contact in a body or query, as the API names them.
+type contactKeys struct {
+	contactID  *uuid.UUID
+	email      *string
+	externalID *string
+}
+
+// readContactKeys reads the contact inputs of a body or query: contact_id by
+// parseOptionalID, email trimmed and lower-cased, and external_id as given.
+// An empty input sends nothing; the API checks which combination it takes and
+// names the fault.
+func readContactKeys(contactID, email, externalID string) (contactKeys, error) {
+	id, err := parseOptionalID("contact_id", contactID)
+	if err != nil {
+		return contactKeys{}, err
+	}
+	return contactKeys{
+		contactID:  id,
+		email:      optionalString(strings.ToLower(strings.TrimSpace(email))),
+		externalID: optionalString(externalID),
+	}, nil
+}
+
 // contactOutput is one contact.
 type contactOutput struct {
 	ID               string         `json:"id" jsonschema:"Contact ID."`
 	Email            string         `json:"email" jsonschema:"Email address."`
+	ExternalID       string         `json:"external_id,omitempty" jsonschema:"Your own ID for the contact, unique in the account; missing when it has none."`
 	FirstName        string         `json:"first_name,omitempty" jsonschema:"First name."`
 	LastName         string         `json:"last_name,omitempty" jsonschema:"Last name."`
+	Language         string         `json:"language,omitempty" jsonschema:"The contact's language as a base code, such as de; missing when it has none."`
 	Status           string         `json:"status" jsonschema:"enabled, disabled or blocked; only enabled contacts get campaigns."`
 	StatusReason     string         `json:"status_reason,omitempty" jsonschema:"Why the status was set."`
 	Unsubscribed     bool           `json:"unsubscribed" jsonschema:"True when the contact unsubscribed from every list."`
 	UnsubscribedAt   *time.Time     `json:"unsubscribed_at,omitempty" jsonschema:"When the contact unsubscribed."`
 	ValidationStatus string         `json:"validation_status" jsonschema:"unvalidated, valid, invalid, risky or unknown."`
 	LastValidatedAt  *time.Time     `json:"last_validated_at,omitempty" jsonschema:"When the address was last validated."`
-	Attributes       map[string]any `json:"attributes,omitempty" jsonschema:"Custom attributes by name."`
+	Attributes       map[string]any `json:"attributes,omitempty" jsonschema:"Custom attributes by key; the keys are the account's contact fields, which list_contact_fields lists."`
 	CreatedAt        time.Time      `json:"created_at" jsonschema:"When the contact was created."`
 	UpdatedAt        time.Time      `json:"updated_at" jsonschema:"When the contact last changed."`
 }
@@ -218,8 +253,10 @@ func contactFrom(c *responses.Contact) contactOutput {
 	return contactOutput{
 		ID:               c.ID.String(),
 		Email:            c.Email,
+		ExternalID:       deref(c.ExternalID),
 		FirstName:        c.FirstName,
 		LastName:         c.LastName,
+		Language:         deref(c.Language),
 		Status:           c.Status,
 		StatusReason:     c.StatusReason,
 		Unsubscribed:     c.Unsubscribed,
@@ -235,6 +272,7 @@ func contactFrom(c *responses.Contact) contactOutput {
 type listContactsInput struct {
 	pageInput
 	Email      string     `json:"email,omitempty" jsonschema:"Exact email address."`
+	ExternalID string     `json:"external_id,omitempty" jsonschema:"Exact external ID."`
 	Status     string     `json:"status,omitempty" jsonschema:"enabled, disabled or blocked."`
 	Subscribed *bool      `json:"subscribed,omitempty" jsonschema:"true for contacts not unsubscribed from every list, false for unsubscribed ones."`
 	FromTime   *time.Time `json:"from_time,omitempty" jsonschema:"RFC 3339 time; only contacts created at or after it."`
@@ -255,6 +293,7 @@ func listContacts(ctx context.Context, env *toolEnv, in listContactsInput) (list
 		Limit:      page.Limit,
 		After:      page.After,
 		Email:      optionalString(strings.ToLower(strings.TrimSpace(in.Email))),
+		ExternalID: optionalString(in.ExternalID),
 		Status:     optionalString(in.Status),
 		Subscribed: in.Subscribed,
 		FromTime:   in.FromTime,
@@ -288,12 +327,14 @@ func getContact(ctx context.Context, env *toolEnv, in contactRefInput) (contactO
 
 // contactFields are the contact fields the write tools take.
 type contactFields struct {
+	ExternalID   *string        `json:"external_id,omitempty" jsonschema:"Your own ID for the contact, at most 255 characters and unique in the account; events and test runs can name the contact by it. create_contact is refused when another contact has it; an upsert_contacts entry fails when another contact has it or another entry of the call has it too. For a contact that already exists (upsert_contacts), an empty value removes it."`
 	FirstName    string         `json:"first_name,omitempty" jsonschema:"First name."`
 	LastName     string         `json:"last_name,omitempty" jsonschema:"Last name."`
+	Language     *string        `json:"language,omitempty" jsonschema:"The contact's language: a code such as de or de-AT, or a name such as German; AhaSend stores the base code, such as de. For a contact that already exists (upsert_contacts), an empty value removes it."`
 	Status       string         `json:"status,omitempty" jsonschema:"enabled, disabled or blocked. New contacts are enabled."`
 	StatusReason string         `json:"status_reason,omitempty" jsonschema:"Why the status was set."`
 	Unsubscribed *bool          `json:"unsubscribed,omitempty" jsonschema:"true records the contact as unsubscribed from every list. For a contact that already exists (upsert_contacts), false subscribes it again."`
-	Attributes   map[string]any `json:"attributes,omitempty" jsonschema:"Custom attributes by name, as defined in the dashboard."`
+	Attributes   map[string]any `json:"attributes,omitempty" jsonschema:"Custom attributes by key; the keys are the account's contact fields, which list_contact_fields lists."`
 }
 
 type createContactInput struct {
@@ -304,8 +345,10 @@ type createContactInput struct {
 func createContact(ctx context.Context, env *toolEnv, in createContactInput) (contactOutput, error) {
 	c, _, err := env.client.ContactsAPI.CreateContact(ctx, env.accountID, requests.CreateContactRequest{
 		Email:        strings.ToLower(strings.TrimSpace(in.Email)),
+		ExternalID:   in.ExternalID,
 		FirstName:    optionalString(in.FirstName),
 		LastName:     optionalString(in.LastName),
+		Language:     in.Language,
 		Status:       optionalString(in.Status),
 		StatusReason: optionalString(in.StatusReason),
 		Unsubscribed: in.Unsubscribed,
@@ -342,8 +385,10 @@ func upsertContacts(ctx context.Context, env *toolEnv, in upsertContactsInput) (
 	for _, c := range in.Contacts {
 		req.Data = append(req.Data, requests.BatchUpsertContactInput{
 			Email:        strings.ToLower(strings.TrimSpace(c.Email)),
+			ExternalID:   c.ExternalID,
 			FirstName:    optionalString(c.FirstName),
 			LastName:     optionalString(c.LastName),
+			Language:     c.Language,
 			Status:       optionalString(c.Status),
 			StatusReason: optionalString(c.StatusReason),
 			Unsubscribed: c.Unsubscribed,
@@ -375,12 +420,14 @@ func upsertContacts(ctx context.Context, env *toolEnv, in upsertContactsInput) (
 type updateContactInput struct {
 	Contact      string         `json:"contact" jsonschema:"The contact's ID or current email address."`
 	Email        string         `json:"email,omitempty" jsonschema:"New email address."`
+	ExternalID   *string        `json:"external_id,omitempty" jsonschema:"New external ID: your own ID for the contact, at most 255 characters and unique in the account; events and test runs can name the contact by it. An ID that another contact has is refused. An empty value clears it."`
 	FirstName    *string        `json:"first_name,omitempty" jsonschema:"New first name. An empty value clears it."`
 	LastName     *string        `json:"last_name,omitempty" jsonschema:"New last name. An empty value clears it."`
+	Language     *string        `json:"language,omitempty" jsonschema:"New language: a code such as de or de-AT, or a name such as German; AhaSend stores the base code, such as de. An empty value clears it."`
 	Status       string         `json:"status,omitempty" jsonschema:"enabled, disabled or blocked."`
 	StatusReason *string        `json:"status_reason,omitempty" jsonschema:"Why the status was set. An empty value clears it."`
 	Unsubscribed *bool          `json:"unsubscribed,omitempty" jsonschema:"true to unsubscribe the contact from every list; false to subscribe it again."`
-	Attributes   map[string]any `json:"attributes,omitempty" jsonschema:"Custom attributes to set, by name, as defined in the dashboard; a null value removes that attribute."`
+	Attributes   map[string]any `json:"attributes,omitempty" jsonschema:"Custom attributes to set, by key; the keys are the account's contact fields, which list_contact_fields lists. A null value removes that attribute."`
 }
 
 func updateContact(ctx context.Context, env *toolEnv, in updateContactInput) (contactOutput, error) {
@@ -390,8 +437,10 @@ func updateContact(ctx context.Context, env *toolEnv, in updateContactInput) (co
 	}
 	c, _, err := env.client.ContactsAPI.UpdateContact(ctx, env.accountID, ref, requests.UpdateContactRequest{
 		Email:        optionalString(strings.ToLower(strings.TrimSpace(in.Email))),
+		ExternalID:   in.ExternalID,
 		FirstName:    in.FirstName,
 		LastName:     in.LastName,
+		Language:     in.Language,
 		Status:       optionalString(in.Status),
 		StatusReason: in.StatusReason,
 		Unsubscribed: in.Unsubscribed,

@@ -70,7 +70,8 @@ func domainsTools() []tool {
 			Annotations:    annDestructive(),
 		}, "Deletes a sending domain from this account; email can no longer be sent from it. Use it only when "+
 			"the user asks to remove the domain. A paused domain "+
-			"cannot be deleted. The result is AhaSend's confirmation.",
+			"cannot be deleted, nor one that an automation uses, and the refusal names the automations. The "+
+			"result is AhaSend's confirmation.",
 			deleteDomain),
 	}
 }

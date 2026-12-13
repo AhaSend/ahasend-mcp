@@ -21,7 +21,8 @@ const (
 	// API call it was asked for, such as a send over the one-off send limit or
 	// a campaign send for a campaign that is not a draft.
 	ErrorKindInvalidInput = "invalid_input"
-	// ErrorKindDeclined is a campaign send the user said no to.
+	// ErrorKindDeclined is a campaign send, or an automation publish or
+	// resume, that the user said no to.
 	ErrorKindDeclined = "declined"
 	// ErrorKindInboundRefused is a received message the tool refused.
 	ErrorKindInboundRefused = "inbound_refused"
@@ -55,6 +56,19 @@ func parseID(field, value string) (uuid.UUID, error) {
 		return uuid.Nil, invalidInput("%s must be an ID, such as 6b1e1f43-5d2c-4b0e-9a57-0c1f2a3b4c5d.", field)
 	}
 	return id, nil
+}
+
+// parseOptionalID reads an optional ID argument: an empty value is nil, and a
+// value that is not an ID refuses the call.
+func parseOptionalID(field, value string) (*uuid.UUID, error) {
+	if strings.TrimSpace(value) == "" {
+		return nil, nil
+	}
+	id, err := parseID(field, value)
+	if err != nil {
+		return nil, err
+	}
+	return &id, nil
 }
 
 // toolErrorFrom turns an error from a tool handler into a toolError with a
@@ -180,29 +194,58 @@ func isForbidden(err error) bool {
 	return errors.As(err, &apiErr) && apiErr.StatusCode == http.StatusForbidden
 }
 
+// isUnavailable reports whether err is a v2 API 503 answer.
+func isUnavailable(err error) bool {
+	var apiErr *api.APIError
+	return errors.As(err, &apiErr) && apiErr.StatusCode == http.StatusServiceUnavailable
+}
+
+// slowReadError is the text of a 503 from a read of events, which the API
+// answers when it cannot read them within 15 seconds. Such a read is
+// made without the client's retries, which would repeat it and make the agent
+// wait about a minute for the same answer.
+func slowReadError(text string) *toolError {
+	return &toolError{kind: ErrorKindAPI5xx, message: text}
+}
+
 // toolErrorFor maps err as toolErrorFrom does. A bare 404 (no message, or
-// only "Not Found") from a marketing tool is the answer of an account
-// without marketing, since a missing item has its own message, so it says
-// so.
+// only "Not Found") is the answer of an account without the tool's feature,
+// since a missing item has its own message, so it adds the note that
+// notFoundNote gives.
 func toolErrorFor(info ToolInfo, err error) error {
 	te := toolErrorFrom(err)
 	var apiErr *api.APIError
-	if !errors.As(err, &apiErr) || apiErr.StatusCode != http.StatusNotFound || !isMarketingTool(info) {
+	if !errors.As(err, &apiErr) || apiErr.StatusCode != http.StatusNotFound {
 		return te
 	}
+	note := notFoundNote(info)
 	message := strings.TrimSpace(apiErr.Message)
-	if message != "" && !strings.EqualFold(message, http.StatusText(http.StatusNotFound)) {
+	if note == "" || (message != "" && !strings.EqualFold(message, http.StatusText(http.StatusNotFound))) {
 		return te
 	}
-	return &toolError{kind: te.kind, message: te.message + " Contacts, lists, segments, campaigns and campaign " +
-		"templates exist only on accounts with marketing turned on."}
+	return &toolError{kind: te.kind, message: te.message + " " + note}
 }
 
-// isMarketingTool reports whether a tool works on contacts, lists, segments,
-// campaigns or campaign templates.
-func isMarketingTool(info ToolInfo) bool {
+// notFoundNote names the feature that a tool's bare 404 says the account
+// lacks, by the tool's scopes, or returns "" for a tool of no such feature.
+// The automations check comes first, since some automation tools also need
+// contacts:read.
+func notFoundNote(info ToolInfo) string {
+	switch {
+	case hasScopePrefix(info, "automations:", "events:"):
+		return "Automations and events exist only on accounts where AhaSend has turned them on."
+	case hasScopePrefix(info, "contacts:", "contact-fields:", "lists:", "segments:", "campaigns:"):
+		return "Contacts, contact fields, lists, segments, campaigns and campaign templates exist only on " +
+			"accounts with marketing turned on."
+	}
+	return ""
+}
+
+// hasScopePrefix reports whether one of a tool's scopes starts with one of the
+// prefixes.
+func hasScopePrefix(info ToolInfo, prefixes ...string) bool {
 	for _, scope := range info.RequiredScopes {
-		for _, prefix := range []string{"contacts:", "lists:", "segments:", "campaigns:"} {
+		for _, prefix := range prefixes {
 			if strings.HasPrefix(scope, prefix) {
 				return true
 			}

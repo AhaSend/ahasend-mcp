@@ -1,10 +1,12 @@
 package ahasendmcp
 
 import (
+	"context"
 	"encoding/json"
 	"net/http"
 	"testing"
 
+	"github.com/modelcontextprotocol/go-sdk/mcp"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -218,6 +220,27 @@ func TestSegmentToolsNeedTheirScopes(t *testing.T) {
 	names = listedNames(t, connect(t, opts))
 	for _, name := range []string{"preview_segment", "list_segment_contacts", "list_contact_segments"} {
 		assert.Contains(t, names, name)
+	}
+}
+
+func TestSegmentDescriptionsNameLanguage(t *testing.T) {
+	cs := connect(t, testOptions(t, newFakeAPI(t)))
+	res, err := cs.ListTools(context.Background(), nil)
+	require.NoError(t, err)
+	tools := map[string]*mcp.Tool{}
+	for _, tl := range res.Tools {
+		tools[tl.Name] = tl
+	}
+	for _, name := range []string{"create_segment", "update_segment", "preview_segment"} {
+		t.Run(name, func(t *testing.T) {
+			require.Contains(t, tools, name)
+			assert.Contains(t, tools[name].Description, segmentLimitsNote)
+			assert.Contains(t, tools[name].Description, segmentConditionsNote)
+			assert.Contains(t, tools[name].Description, "language takes equal and not_equal")
+			schema, err := json.Marshal(tools[name].InputSchema)
+			require.NoError(t, err)
+			assert.Contains(t, string(schema), "last_name, language, created_at", "the field texts of the definition")
+		})
 	}
 }
 
