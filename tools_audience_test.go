@@ -12,11 +12,15 @@ func TestAudienceTools(t *testing.T) {
 
 	runToolCases(t, []toolCase{
 		{
-			tool:   "list_contacts",
-			args:   map[string]any{"email": " Ann@Example.ORG ", "status": "enabled", "subscribed": true, "from_time": fixtureTime},
+			tool: "list_contacts",
+			args: map[string]any{
+				"email": " Ann@Example.ORG ", "external_id": "crm-1042", "status": "enabled", "subscribed": true,
+				"from_time": fixtureTime,
+			},
 			method: http.MethodGet, path: "/contacts",
 			wantQuery: map[string]string{
-				"email": "ann@example.org", "status": "enabled", "subscribed": "true", "from_time": fixtureTime, "limit": "20",
+				"email": "ann@example.org", "external_id": "crm-1042", "status": "enabled", "subscribed": "true",
+				"from_time": fixtureTime, "limit": "20",
 			},
 			resp: page(contactJSON()),
 			check: func(t *testing.T, out map[string]any) {
@@ -28,26 +32,33 @@ func TestAudienceTools(t *testing.T) {
 		{
 			tool: "get_contact", args: map[string]any{"contact": "Ann@Example.org"},
 			method: http.MethodGet, path: "/contacts/ann@example.org", resp: contactJSON(),
-			check: func(t *testing.T, out map[string]any) { assert.Equal(t, "valid", out["validation_status"]) },
+			check: func(t *testing.T, out map[string]any) {
+				assert.Equal(t, "valid", out["validation_status"])
+				assert.Equal(t, "crm-1042", out["external_id"])
+				assert.Equal(t, "de", out["language"])
+			},
 		},
 		{
 			tool: "create_contact",
 			args: map[string]any{
-				"email": "Ann@Example.org", "first_name": "Ann", "unsubscribed": false,
-				"attributes": map[string]any{"plan": "pro"},
+				"email": "Ann@Example.org", "external_id": "crm-1042", "first_name": "Ann", "language": "German",
+				"unsubscribed": false, "attributes": map[string]any{"plan": "pro"},
 			},
 			method: http.MethodPost, path: "/contacts", status: http.StatusCreated, resp: contactJSON(),
 			wantBody: map[string]any{
-				"email": "ann@example.org", "first_name": "Ann", "unsubscribed": false,
-				"attributes": map[string]any{"plan": "pro"},
+				"email": "ann@example.org", "external_id": "crm-1042", "first_name": "Ann", "language": "German",
+				"unsubscribed": false, "attributes": map[string]any{"plan": "pro"},
 			},
 			check: func(t *testing.T, out map[string]any) { assert.Equal(t, testContactID, out["id"]) },
 		},
 		{
 			tool: "upsert_contacts",
 			args: map[string]any{"contacts": []map[string]any{
-				{"email": "ann@example.org", "last_name": "Lee", "attributes": map[string]any{"old": nil}},
-				{"email": "not-an-address"},
+				{
+					"email": "ann@example.org", "external_id": "crm-1042", "last_name": "Lee", "language": "de-AT",
+					"attributes": map[string]any{"old": nil},
+				},
+				{"email": "not-an-address", "external_id": "crm-1043", "language": "fr"},
 			}},
 			method: http.MethodPost, path: "/contacts/batch",
 			resp: map[string]any{
@@ -58,8 +69,11 @@ func TestAudienceTools(t *testing.T) {
 				},
 			},
 			wantBody: map[string]any{"data": []any{
-				map[string]any{"email": "ann@example.org", "last_name": "Lee", "attributes": map[string]any{"old": nil}},
-				map[string]any{"email": "not-an-address"},
+				map[string]any{
+					"email": "ann@example.org", "external_id": "crm-1042", "last_name": "Lee", "language": "de-AT",
+					"attributes": map[string]any{"old": nil},
+				},
+				map[string]any{"email": "not-an-address", "external_id": "crm-1043", "language": "fr"},
 			}},
 			check: func(t *testing.T, out map[string]any) {
 				assert.Equal(t, float64(1), out["updated"])
@@ -68,10 +82,15 @@ func TestAudienceTools(t *testing.T) {
 			},
 		},
 		{
-			tool:   "update_contact",
-			args:   map[string]any{"contact": testContactID, "email": "Ann.Lee@Example.org", "unsubscribed": true},
+			tool: "update_contact",
+			args: map[string]any{
+				"contact": testContactID, "email": "Ann.Lee@Example.org", "external_id": "crm-2001", "language": "de",
+				"unsubscribed": true,
+			},
 			method: http.MethodPut, path: "/contacts/" + testContactID, resp: contactJSON(),
-			wantBody: map[string]any{"email": "ann.lee@example.org", "unsubscribed": true},
+			wantBody: map[string]any{
+				"email": "ann.lee@example.org", "external_id": "crm-2001", "language": "de", "unsubscribed": true,
+			},
 		},
 		{
 			tool: "delete_contact", args: map[string]any{"contact": "ann@example.org"},
@@ -162,6 +181,29 @@ func TestAudienceTools(t *testing.T) {
 			method: http.MethodDelete, path: list + "/contacts/" + testContactID, resp: success("contact removed"),
 		},
 	})
+}
+
+// In upsert_contacts an empty external_id or language removes it from a
+// contact that exists, so it is sent as ""; an entry without the field leaves
+// it as it is, so it sends no key.
+func TestUpsertContactsClearOnlyWhenEmpty(t *testing.T) {
+	for _, key := range []string{"external_id", "language"} {
+		t.Run(key, func(t *testing.T) {
+			runToolCases(t, []toolCase{{
+				tool: "upsert_contacts",
+				args: map[string]any{"contacts": []map[string]any{
+					{"email": "ann@example.org", key: ""},
+					{"email": "bob@example.org"},
+				}},
+				method: http.MethodPost, path: "/contacts/batch",
+				resp: map[string]any{"object": "list", "created": 0, "updated": 2, "failed": 0, "data": []map[string]any{}},
+				wantBody: map[string]any{"data": []any{
+					map[string]any{"email": "ann@example.org", key: ""},
+					map[string]any{"email": "bob@example.org"},
+				}},
+			}})
+		})
+	}
 }
 
 func TestContactToolsRefuseAnEmptyContact(t *testing.T) {

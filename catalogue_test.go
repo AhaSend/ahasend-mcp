@@ -35,6 +35,16 @@ func TestCatalogueToolsHaveDescriptions(t *testing.T) {
 	}
 }
 
+func TestDestructiveToolsSayOnlyWhenTheUserAsks(t *testing.T) {
+	descriptions := map[string]string{}
+	for _, tl := range allTools() {
+		descriptions[tl.info.Name] = tl.mcpTool(&toolEnv{}).Description
+	}
+	for _, name := range []string{"delete_contact_field"} {
+		assert.Contains(t, descriptions[name], "Use it only when the user asks", name)
+	}
+}
+
 // annotations is the four hint values of a tool.
 type annotations struct {
 	readOnly, destructive, idempotent, openWorld bool
@@ -112,6 +122,10 @@ func TestCatalogueScopesAndAnnotations(t *testing.T) {
 		{"preview_segment", ToolsetAudience, []string{"segments:read", "contacts:read"}, read},
 		{"list_segment_contacts", ToolsetAudience, []string{"segments:read", "contacts:read"}, read},
 		{"list_contact_segments", ToolsetAudience, []string{"segments:read", "contacts:read"}, read},
+		{"list_contact_fields", ToolsetAudience, []string{"contact-fields:read"}, read},
+		{"create_contact_field", ToolsetAudience, []string{"contact-fields:write"}, write},
+		{"update_contact_field", ToolsetAudience, []string{"contact-fields:write"}, write},
+		{"delete_contact_field", ToolsetAudience, []string{"contact-fields:delete"}, destructive},
 		{"list_campaigns", ToolsetCampaigns, []string{"campaigns:read"}, read},
 		{"get_campaign", ToolsetCampaigns, []string{"campaigns:read"}, read},
 		{"create_campaign", ToolsetCampaigns, []string{"campaigns:write"}, write},
@@ -184,6 +198,9 @@ func TestOfferedScopes(t *testing.T) {
 		"campaigns:read",
 		"campaigns:send",
 		"campaigns:write",
+		"contact-fields:delete",
+		"contact-fields:read",
+		"contact-fields:write",
 		"contacts:delete",
 		"contacts:read",
 		"contacts:write",

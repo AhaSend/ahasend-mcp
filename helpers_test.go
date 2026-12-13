@@ -425,7 +425,8 @@ func campaignTemplateJSON() map[string]any {
 func contactJSON() map[string]any {
 	return map[string]any{
 		"object": "contact", "id": testContactID, "created_at": fixtureTime, "updated_at": fixtureTime,
-		"email": "ann@example.org", "first_name": "Ann", "last_name": "Lee", "status": "enabled", "status_reason": "",
+		"email": "ann@example.org", "external_id": "crm-1042", "first_name": "Ann", "last_name": "Lee", "language": "de",
+		"status": "enabled", "status_reason": "",
 		"unsubscribed": false, "unsubscribed_at": nil, "attributes": map[string]any{"plan": "pro"},
 		"validation_status": "valid", "last_validated_at": nil,
 	}

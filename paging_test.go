@@ -43,7 +43,7 @@ var listTools = map[string]listToolCase{
 }
 
 // unpagedListTools are list tools whose endpoint returns every item.
-var unpagedListTools = []string{"list_template_versions"}
+var unpagedListTools = []string{"list_template_versions", "list_contact_fields"}
 
 func (c listToolCase) withArgs(extra map[string]any) map[string]any {
 	args := map[string]any{}

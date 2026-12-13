@@ -36,10 +36,15 @@ func TestUpdateToolsClearEmptyFieldsAndLeaveOmittedOnes(t *testing.T) {
 			wantBody: map[string]any{"subject": nil, "preheader": nil, "reply_to": nil, "from": nil},
 		},
 		{
-			tool:   "update_contact",
-			args:   map[string]any{"contact": testContactID, "first_name": "", "last_name": "", "status_reason": ""},
+			tool: "update_contact",
+			args: map[string]any{
+				"contact": testContactID, "external_id": "", "first_name": "", "last_name": "", "language": "",
+				"status_reason": "",
+			},
 			method: http.MethodPut, path: contact, resp: contactJSON(),
-			wantBody: map[string]any{"first_name": "", "last_name": "", "status_reason": ""},
+			wantBody: map[string]any{
+				"external_id": "", "first_name": "", "last_name": "", "language": "", "status_reason": "",
+			},
 		},
 		{
 			tool: "update_list", args: map[string]any{"list_id": testListID, "description": ""},
@@ -87,7 +92,7 @@ func TestClearableFieldsSayAnEmptyValueClearsThem(t *testing.T) {
 	want := map[string][]string{
 		"update_template": {"subject", "preheader", "reply_to"},
 		"update_campaign": {"subject", "preheader", "reply_to"},
-		"update_contact":  {"first_name", "last_name", "status_reason"},
+		"update_contact":  {"external_id", "first_name", "last_name", "language", "status_reason"},
 		"update_list":     {"description"},
 		"update_domain":   {"dkim_selector"},
 	}

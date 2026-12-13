@@ -22,29 +22,37 @@ const segmentMembershipNote = "AhaSend keeps a segment's members up to date by i
 	"state is building is still finding its members: it has no marketable_count yet, its member_count and " +
 	"members may still follow its previous rules, and a campaign that uses it cannot be sent until it is ready."
 
+// segmentLimitsNote gives how many conditions a definition holds.
+const segmentLimitsNote = "1 to 50 conditions in all, at most 5 of them on campaign, any_campaign or campaign_count"
+
+// segmentConditionsNote gives the fields a condition reads and their
+// operators.
+const segmentConditionsNote = "The fields and their operators: email, first_name, last_name and text attributes " +
+	"take equal, not_equal, contains, not_contains, begins_with, not_begins_with, ends_with, not_ends_with, " +
+	"is_empty and is_not_empty. language takes equal and not_equal, with a language code such as de or a " +
+	"language name such as German, which compare the base code the contact stores, and is_empty and " +
+	"is_not_empty. Number attributes take equal, not_equal, less, less_or_equal, greater and " +
+	"greater_or_equal. created_at (when the contact was created) and date and timestamp attributes take " +
+	"equal, not_equal, before, before_or_on, after and after_or_on, with a date such as 2024-06-15 or a " +
+	"relative time such as today or 30 days ago; created_at and timestamps also take a time such as 2 hours " +
+	"from now. Boolean attributes take is_true and is_false. Date, number, timestamp and boolean attributes " +
+	"also take is_null and is_not_null. Date attributes also take month_is with a month from 1 to 12, and " +
+	"anniversary_within with a number of days from 0 to 365 (the month and day fall on today or one of the " +
+	"next N days). list takes in (a confirmed member of the list) or not_in, with a list ID. campaign takes " +
+	"received, not_received, opened, not_opened, clicked or not_clicked, with a campaign ID. any_campaign " +
+	"takes received, opened, clicked, not_opened or not_clicked, with a relative time such as 14 days ago. " +
+	"campaign_count takes received_at_least, received_fewer_than, opened_at_least, opened_fewer_than, " +
+	`clicked_at_least or clicked_fewer_than, with {"count": 3, "since": "90 days ago"}. A contact field is ` +
+	"attributes.<key>, for a contact field of the account, which list_contact_fields lists. is_empty, " +
+	"is_not_empty, is_null, is_not_null, is_true and is_false take no value. A negated operator also matches a " +
+	"contact without a value. Opens and clicks by bots do not count."
+
 // segmentRulesNote says how to write a segment definition. Each tool that
 // takes a definition holds it.
-const segmentRulesNote = "A definition has match (all or any) and conditions: 1 to 50 conditions in all, at " +
-	"most 5 of them on campaign, any_campaign or campaign_count. Each entry of conditions is a condition " +
-	"{field, op, value} or a group {match, conditions} whose conditions cannot be groups. The fields and their " +
-	"operators: email, first_name, last_name and text attributes take equal, not_equal, contains, not_contains, " +
-	"begins_with, not_begins_with, ends_with, not_ends_with, is_empty and is_not_empty. Number attributes take " +
-	"equal, not_equal, less, less_or_equal, greater and greater_or_equal. created_at (when the contact was " +
-	"created) and date and timestamp attributes take equal, not_equal, before, before_or_on, after and " +
-	"after_or_on, with a date such as 2024-06-15 or a relative time such as today or 30 days ago; created_at " +
-	"and timestamps also take a time such as 2 hours from now. Boolean attributes take is_true and is_false. " +
-	"Date, number, timestamp and boolean attributes also take is_null and is_not_null. Date attributes also " +
-	"take month_is with a month from 1 to 12, and anniversary_within with a number of days from 0 to 365 (the " +
-	"month and day fall on today or one of the next N days). list takes in (a confirmed member of the list) or " +
-	"not_in, with a list ID. campaign takes received, not_received, opened, not_opened, clicked or " +
-	"not_clicked, with a campaign ID. any_campaign takes received, opened, clicked, not_opened or not_clicked, " +
-	`with a relative time such as 14 days ago. campaign_count takes received_at_least, received_fewer_than, ` +
-	`opened_at_least, opened_fewer_than, clicked_at_least or clicked_fewer_than, with {"count": 3, "since": ` +
-	`"90 days ago"}. A contact field is attributes.<key>, for a contact field defined in the dashboard. is_empty, ` +
-	"is_not_empty, is_null, is_not_null, is_true and is_false take no value. A negated operator also matches a " +
-	"contact without a value. Opens and clicks by bots do not count. Relative times and days are read in " +
-	"timezone. A refused definition is answered with each problem named by its path, such as " +
-	"conditions[1].conditions[0].value."
+const segmentRulesNote = "A definition has match (all or any) and conditions: " + segmentLimitsNote + ". Each " +
+	"entry of conditions is a condition {field, op, value} or a group {match, conditions} whose conditions " +
+	"cannot be groups. " + segmentConditionsNote + " Relative times and days are read in timezone. A refused " +
+	"definition is answered with each problem named by its path, such as conditions[1].conditions[0].value."
 
 // segmentUnsubscribeNote says what an unsubscribe from a segment send does.
 const segmentUnsubscribeNote = "A contact who unsubscribes from a campaign sent to a segment, or reports it as " +
@@ -153,7 +161,7 @@ type segmentDefinition struct {
 // segmentRule is one entry of a definition's conditions: a condition or a
 // group.
 type segmentRule struct {
-	Field      string             `json:"field,omitempty" jsonschema:"For a condition: email, first_name, last_name, created_at, attributes.<key>, list, campaign, any_campaign or campaign_count."`
+	Field      string             `json:"field,omitempty" jsonschema:"For a condition: email, first_name, last_name, language, created_at, attributes.<key>, list, campaign, any_campaign or campaign_count."`
 	Op         string             `json:"op,omitempty" jsonschema:"For a condition: an operator that applies to field."`
 	Value      any                `json:"value,omitempty" jsonschema:"For a condition: a string, number or boolean, or a {\"count\", \"since\"} object for campaign_count. Omit it for an operator that takes no value."`
 	Match      string             `json:"match,omitempty" jsonschema:"For a group: all or any."`
@@ -162,7 +170,7 @@ type segmentRule struct {
 
 // segmentCondition is one condition of a group.
 type segmentCondition struct {
-	Field string `json:"field" jsonschema:"email, first_name, last_name, created_at, attributes.<key>, list, campaign, any_campaign or campaign_count."`
+	Field string `json:"field" jsonschema:"email, first_name, last_name, language, created_at, attributes.<key>, list, campaign, any_campaign or campaign_count."`
 	Op    string `json:"op" jsonschema:"An operator that applies to field."`
 	Value any    `json:"value,omitempty" jsonschema:"A string, number or boolean, or a {\"count\", \"since\"} object for campaign_count. Omit it for an operator that takes no value."`
 }
