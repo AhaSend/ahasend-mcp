@@ -21,7 +21,8 @@ const (
 	// API call it was asked for, such as a send over the one-off send limit or
 	// a campaign send for a campaign that is not a draft.
 	ErrorKindInvalidInput = "invalid_input"
-	// ErrorKindDeclined is a campaign send the user said no to.
+	// ErrorKindDeclined is a campaign send, or an automation publish or
+	// resume, that the user said no to.
 	ErrorKindDeclined = "declined"
 	// ErrorKindInboundRefused is a received message the tool refused.
 	ErrorKindInboundRefused = "inbound_refused"

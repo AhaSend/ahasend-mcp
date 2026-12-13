@@ -115,7 +115,7 @@ func confirmCampaignSend(ctx context.Context, env *toolEnv, req *mcp.CallToolReq
 	if answered {
 		state, ok := openState(env.confirmationKey, req.Params.RequestState, time.Now())
 		if ok && state.isFor(call) {
-			if !acceptedYes(req.Params.InputResponses[confirmInputID]) {
+			if !acceptedYes(req.Params.InputResponses[confirmInputID], confirmField) {
 				return nil, campaignSendOutput{}, &toolError{
 					kind:    ErrorKindDeclined,
 					message: "The user did not confirm the " + call.action() + ", so nothing was sent.",
@@ -192,13 +192,14 @@ func canAsk(env *toolEnv, req *mcp.CallToolRequest) bool {
 	return answersInputRequests(req) || !env.stateless
 }
 
-// acceptedYes reports whether the user accepted the form with yes.
-func acceptedYes(resp mcp.InputResponse) bool {
+// acceptedYes reports whether the user accepted the form with yes in its
+// field.
+func acceptedYes(resp mcp.InputResponse, field string) bool {
 	result, ok := resp.(*mcp.ElicitResult)
 	if !ok || result == nil || result.Action != "accept" {
 		return false
 	}
-	yes, ok := result.Content[confirmField].(bool)
+	yes, ok := result.Content[field].(bool)
 	return ok && yes
 }
 
@@ -292,8 +293,12 @@ func askToConfirm(ctx context.Context, env *toolEnv, call confirmCall) (*mcp.Cal
 	}, campaignSendOutput{}, nil
 }
 
-// scopeSegmentsRead lets the question read the campaign's segments.
-const scopeSegmentsRead = "segments:read"
+// scopeListsRead and scopeSegmentsRead let a question read the lists and
+// segments it shows.
+const (
+	scopeListsRead    = "lists:read"
+	scopeSegmentsRead = "segments:read"
+)
 
 // confirmAudience is the campaign's audience as the question shows it.
 type confirmAudience struct {
@@ -600,10 +605,25 @@ func contentHash(content *responses.TemplateContent) string {
 	return hex.EncodeToString(sum[:])
 }
 
-// signState encodes the state as base64url JSON and appends its
-// HMAC-SHA256 under key.
+// signState signs a campaign send's state.
 func signState(key []byte, s confirmState) (string, error) {
-	raw, err := json.Marshal(s)
+	return sealState(key, s)
+}
+
+// openState returns a campaign send's state when its signature is valid and
+// it has not expired at now.
+func openState(key []byte, signed string, now time.Time) (*confirmState, bool) {
+	var s confirmState
+	if !unsealState(key, signed, now, &s) {
+		return nil, false
+	}
+	return &s, true
+}
+
+// sealState encodes a state, a struct with expires_at in Unix seconds, as
+// base64url JSON and appends its HMAC-SHA256 under key.
+func sealState(key []byte, v any) (string, error) {
+	raw, err := json.Marshal(v)
 	if err != nil {
 		return "", err
 	}
@@ -611,29 +631,28 @@ func signState(key []byte, s confirmState) (string, error) {
 	return payload + "." + base64.RawURLEncoding.EncodeToString(stateMAC(key, payload)), nil
 }
 
-// openState returns the state when its signature is valid and it has not
-// expired at now.
-func openState(key []byte, signed string, now time.Time) (*confirmState, bool) {
+// unsealState decodes a signed state into v when its signature under key is
+// valid and its expires_at is after now.
+func unsealState(key []byte, signed string, now time.Time, v any) bool {
 	payload, sig, ok := strings.Cut(signed, ".")
 	if !ok {
-		return nil, false
+		return false
 	}
 	got, err := base64.RawURLEncoding.DecodeString(sig)
 	if err != nil || !hmac.Equal(got, stateMAC(key, payload)) {
-		return nil, false
+		return false
 	}
 	raw, err := base64.RawURLEncoding.DecodeString(payload)
 	if err != nil {
-		return nil, false
+		return false
 	}
-	var s confirmState
-	if err := json.Unmarshal(raw, &s); err != nil {
-		return nil, false
+	var expiry struct {
+		ExpiresAt int64 `json:"expires_at"`
 	}
-	if !now.Before(time.Unix(s.ExpiresAt, 0)) {
-		return nil, false
+	if err := json.Unmarshal(raw, &expiry); err != nil || !now.Before(time.Unix(expiry.ExpiresAt, 0)) {
+		return false
 	}
-	return &s, true
+	return json.Unmarshal(raw, v) == nil
 }
 
 func stateMAC(key []byte, payload string) []byte {

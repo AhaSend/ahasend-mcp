@@ -145,6 +145,7 @@ func automationsTools() []tool {
 			"them first with cancel_automation_runs. Use it only when the user asks to remove the automation. The "+
 			"result is AhaSend's confirmation.",
 			deleteAutomation),
+		publishAutomationTool(),
 		newTool(ToolInfo{
 			Name:           "pause_automation",
 			Title:          "Pause automation",
@@ -155,6 +156,7 @@ func automationsTools() []tool {
 			"resume_automation. An event while it is paused never starts a run, also after a resume. Use it only "+
 			"when the user asks to pause the automation. The result is the automation without definitions.",
 			pauseAutomation),
+		resumeAutomationTool(),
 		newTool(ToolInfo{
 			Name:           "stop_automation",
 			Title:          "Stop automation",
@@ -326,6 +328,15 @@ func automationsTools() []tool {
 func staleRevisionError(action, kind string) *toolError {
 	return &toolError{kind: kind, message: "The automation changed after the revision you read, so nothing was " +
 		action + ". Read it again with get_automation, make the change on what it returns, and send its revision."}
+}
+
+// checkRevision refuses a revision input below 1 before any call.
+func checkRevision(revision int64) error {
+	if revision < 1 {
+		return invalidInput("revision must be 1 or more: send the revision of the automation as you read it, " +
+			"from get_automation.")
+	}
+	return nil
 }
 
 // isPreconditionFailed reports whether err is the API's 412 answer to an
@@ -782,9 +793,8 @@ func updateAutomation(ctx context.Context, env *toolEnv, in updateAutomationInpu
 	if err != nil {
 		return automationOutput{}, err
 	}
-	if in.Revision < 1 {
-		return automationOutput{}, invalidInput("revision must be 1 or more: send the revision of the automation " +
-			"as you read it, from get_automation.")
+	if err := checkRevision(in.Revision); err != nil {
+		return automationOutput{}, err
 	}
 	definition, err := definitionRequest(in.Definition)
 	if err != nil {
