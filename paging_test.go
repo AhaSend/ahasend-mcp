@@ -35,6 +35,7 @@ var listTools = map[string]listToolCase{
 	"list_contact_segments":    {path: "/contacts/ann@example.org/segments", args: map[string]any{"contact": "ann@example.org"}},
 	"list_campaigns":           {path: "/campaigns"},
 	"list_campaign_recipients": {path: "/campaigns/" + testCampaignID + "/recipients", args: map[string]any{"campaign_id": testCampaignID, "status": "Delivered"}},
+	"list_automations":         {path: "/automations"},
 	"list_webhooks":            {path: "/webhooks"},
 	"list_routes":              {path: "/routes"},
 	"list_suppressions":        {path: "/suppressions"},
@@ -44,6 +45,10 @@ var listTools = map[string]listToolCase{
 
 // unpagedListTools are list tools whose endpoint returns every item.
 var unpagedListTools = []string{"list_template_versions", "list_contact_fields"}
+
+// ownLimitListTools are paged list tools with a limit of their own, which
+// their own tests cover.
+var ownLimitListTools = []string{"list_automation_versions"}
 
 func (c listToolCase) withArgs(extra map[string]any) map[string]any {
 	args := map[string]any{}
@@ -56,7 +61,7 @@ func TestEveryListToolIsCovered(t *testing.T) {
 	for _, name := range toolNames("") {
 		if strings.HasPrefix(name, "list_") {
 			_, paged := listTools[name]
-			assert.True(t, paged || slices.Contains(unpagedListTools, name), name)
+			assert.True(t, paged || slices.Contains(unpagedListTools, name) || slices.Contains(ownLimitListTools, name), name)
 		}
 	}
 }

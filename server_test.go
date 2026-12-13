@@ -137,10 +137,15 @@ func TestScopeFamiliesHoldOnlyCurrentNames(t *testing.T) {
 }
 
 func TestToolsetsNarrowTheList(t *testing.T) {
-	opts := testOptions(t, newFakeAPI(t))
-	opts.Toolsets = []string{ToolsetSending, "no-such-toolset"}
-	cs := connect(t, opts)
-	assert.ElementsMatch(t, toolNames(ToolsetSending), listedNames(t, cs))
+	for _, toolset := range []string{ToolsetSending, ToolsetAutomations} {
+		t.Run(toolset, func(t *testing.T) {
+			opts := testOptions(t, newFakeAPI(t))
+			opts.Toolsets = []string{toolset, "no-such-toolset"}
+			cs := connect(t, opts)
+			require.NotEmpty(t, toolNames(toolset))
+			assert.ElementsMatch(t, toolNames(toolset), listedNames(t, cs))
+		})
+	}
 }
 
 func TestReadOnlyNarrowsTheList(t *testing.T) {

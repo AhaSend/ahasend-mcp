@@ -40,7 +40,9 @@ func TestDestructiveToolsSayOnlyWhenTheUserAsks(t *testing.T) {
 	for _, tl := range allTools() {
 		descriptions[tl.info.Name] = tl.mcpTool(&toolEnv{}).Description
 	}
-	for _, name := range []string{"delete_contact_field"} {
+	for _, name := range []string{
+		"delete_contact_field", "delete_automation", "pause_automation", "stop_automation", "cancel_automation_runs",
+	} {
 		assert.Contains(t, descriptions[name], "Use it only when the user asks", name)
 	}
 }
@@ -138,6 +140,18 @@ func TestCatalogueScopesAndAnnotations(t *testing.T) {
 		{"unschedule_campaign", ToolsetCampaigns, []string{"campaigns:send"}, write},
 		{"get_campaign_stats", ToolsetCampaigns, []string{"campaigns:read"}, read},
 		{"list_campaign_recipients", ToolsetCampaigns, []string{"campaigns:read"}, read},
+		{"list_automations", ToolsetAutomations, []string{"automations:read"}, read},
+		{"get_automation", ToolsetAutomations, []string{"automations:read"}, read},
+		{"create_automation", ToolsetAutomations, []string{"automations:write"}, write},
+		{"update_automation", ToolsetAutomations, []string{"automations:write"}, write},
+		{"delete_automation", ToolsetAutomations, []string{"automations:delete"}, destructive},
+		{"pause_automation", ToolsetAutomations, []string{"automations:write"}, destructive},
+		{"stop_automation", ToolsetAutomations, []string{"automations:write"}, destructive},
+		{"cancel_automation_runs", ToolsetAutomations, []string{"automations:write"}, destructive},
+		{"list_automation_versions", ToolsetAutomations, []string{"automations:read"}, read},
+		{"get_automation_stats", ToolsetAutomations, []string{"automations:read"}, read},
+		{"preview_automation", ToolsetAutomations, []string{"automations:read", "contacts:read"}, read},
+		{"simulate_automation", ToolsetAutomations, []string{"automations:read", "contacts:read"}, read},
 		{"get_account", ToolsetManagement, []string{"accounts:read"}, read},
 		{"list_webhooks", ToolsetManagement, []string{"webhooks:read"}, read},
 		{"get_webhook", ToolsetManagement, []string{"webhooks:read"}, read},
@@ -194,6 +208,9 @@ func TestOfferedScopes(t *testing.T) {
 	offered := OfferedScopes()
 	assert.Equal(t, []string{
 		"accounts:read",
+		"automations:delete",
+		"automations:read",
+		"automations:write",
 		"campaigns:delete",
 		"campaigns:read",
 		"campaigns:send",

@@ -91,8 +91,8 @@ func segmentsTools() []tool {
 		}, "Saves a segment: rules over the account's contacts that AhaSend keeps its members matched to. Use "+
 			"preview_segment first to check that the rules match the contacts the user means. The new segment "+
 			"is building until its members are found, which can take some minutes on a large account; "+
-			"get_segment shows when it is ready. "+segmentRulesNote+" "+segmentUnsubscribeNote+" The result is "+
-			"the new segment.",
+			"get_segment shows when it is ready. "+segmentRulesNote+" "+segmentUnsubscribeNote+" "+
+			automationRunsNote+" The result is the new segment.",
 			createSegment),
 		newTool(ToolInfo{
 			Name:           "update_segment",
@@ -105,7 +105,7 @@ func segmentsTools() []tool {
 			"again, and it is building until that ends; a new name or description leaves its members as they "+
 			"are. A failed segment is built again by any update, one with only segment_id included. While the "+
 			"segment is being changed elsewhere the update is refused with 409 and nothing changes: call again "+
-			"in a minute. "+segmentRulesNote+" The result is the changed segment.",
+			"in a minute. "+segmentRulesNote+" "+automationRunsNote+" The result is the changed segment.",
 			updateSegment),
 		newTool(ToolInfo{
 			Name:           "delete_segment",
@@ -113,9 +113,10 @@ func segmentsTools() []tool {
 			Toolset:        ToolsetAudience,
 			RequiredScopes: []string{"segments:delete"},
 			Annotations:    annDestructive(),
-		}, "Deletes a segment; its contacts stay in the account. A segment that a campaign still needs, "+
-			"included or excluded, cannot be deleted. Use it only when the user asks to remove the segment. The "+
-			"result is AhaSend's confirmation.",
+		}, "Deletes a segment; its contacts stay in the account. A segment cannot be deleted while a campaign "+
+			"still needs it, included or excluded, while an automation uses it (the refusal names the automations), "+
+			"or while it is being changed. Use it only when the user asks to remove the segment. The result is "+
+			"AhaSend's confirmation.",
 			deleteSegment),
 		newTool(ToolInfo{
 			Name:           "preview_segment",

@@ -10,6 +10,11 @@ import (
 	"github.com/google/uuid"
 )
 
+// automationRunsNote says that a change of the audience can start runs of
+// automations. Each tool that makes such a change holds it.
+const automationRunsNote = "A change of a contact, of a list membership or of a segment's members can start runs " +
+	"of live automations, which can send email."
+
 func audienceTools() []tool {
 	return []tool{
 		newTool(ToolInfo{
@@ -42,7 +47,7 @@ func audienceTools() []tool {
 		}, "Creates one contact, on no list. Use it to add a single person; upsert_contacts adds or updates many "+
 			"at once, and add_contacts_to_list or upsert_list_contact puts contacts on a list. Custom attributes "+
 			"must match the account's contact fields, which list_contact_fields lists. An address that is "+
-			"already a contact is refused. The result is the new contact.",
+			"already a contact is refused. "+automationRunsNote+" The result is the new contact.",
 			createContact),
 		newTool(ToolInfo{
 			Name:           "upsert_contacts",
@@ -52,9 +57,9 @@ func audienceTools() []tool {
 			Annotations:    annWrite(),
 		}, "Creates or updates up to 1,000 contacts in one call, matched by email address; it puts no contact on "+
 			"a list. Use it to import contacts. For an existing contact, only the fields given change, and "+
-			"attributes are merged, with a null value removing that attribute. The result counts the created, "+
-			"updated and failed entries and gives each entry's outcome in input order, with the reason for "+
-			"each failure.",
+			"attributes are merged, with a null value removing that attribute. "+automationRunsNote+" The result "+
+			"counts the created, updated and failed entries and gives each entry's outcome in input order, with "+
+			"the reason for each failure.",
 			upsertContacts),
 		newTool(ToolInfo{
 			Name:           "update_contact",
@@ -65,7 +70,8 @@ func audienceTools() []tool {
 		}, "Changes one contact, found by ID or email address. Use it to correct a contact's details or "+
 			"status. Only the fields given change; attributes are "+
 			"merged, with a null value removing that attribute. Setting unsubscribed to false subscribes the "+
-			"contact again, which is right only when the contact asked for it. The result is the changed contact.",
+			"contact again, which is right only when the contact asked for it. "+automationRunsNote+" The result is "+
+			"the changed contact.",
 			updateContact),
 		newTool(ToolInfo{
 			Name:           "delete_contact",
@@ -75,8 +81,9 @@ func audienceTools() []tool {
 			Annotations:    annDestructive(),
 		}, "Deletes one contact, found by ID or email address, for good, with all its list memberships, "+
 			"including unsubscribed and complained ones, so an address added again is not known to have "+
-			"unsubscribed. Use it only when the user asks to remove the contact; to stop campaigns to it, "+
-			"unsubscribe it with update_contact instead. The result is AhaSend's confirmation.",
+			"unsubscribed. Its automation runs go with it, and its stored events after it. Use it only when the "+
+			"user asks to remove the contact; to stop campaigns to it, unsubscribe it with update_contact instead. "+
+			"The result is AhaSend's confirmation.",
 			deleteContact),
 		newTool(ToolInfo{
 			Name:           "list_contact_lists",
@@ -135,8 +142,10 @@ func audienceTools() []tool {
 			Toolset:        ToolsetAudience,
 			RequiredScopes: []string{"lists:delete"},
 			Annotations:    annDestructive(),
-		}, "Deletes a contact list; its contacts stay in the account. A list that a campaign still needs cannot "+
-			"be deleted. Use it only when the user asks to remove the list. The result is AhaSend's confirmation.",
+		}, "Deletes a contact list; its contacts stay in the account. A list that a campaign still needs, "+
+			"included or excluded, that a live segment refers to in a list condition, or that an automation uses "+
+			"cannot be deleted, and the refusal names the segments and the automations. Use it only when the user "+
+			"asks to remove the list. The result is AhaSend's confirmation.",
 			deleteList),
 		newTool(ToolInfo{
 			Name:           "list_list_contacts",
@@ -159,8 +168,8 @@ func audienceTools() []tool {
 			"Use it to fill a list for a campaign. "+
 			"Contacts must exist first; create them with create_contact or upsert_contacts. A contact already on "+
 			"the list is left as it is: its entry is already_member, and its subscription_status shows whether "+
-			"it will get campaigns. The result counts the added, skipped and failed entries and gives each "+
-			"entry's outcome in input order, with the reason for each failure.",
+			"it will get campaigns. "+automationRunsNote+" The result counts the added, skipped and failed entries "+
+			"and gives each entry's outcome in input order, with the reason for each failure.",
 			addContactsToList),
 		newTool(ToolInfo{
 			Name:           "upsert_list_contact",
@@ -172,7 +181,7 @@ func audienceTools() []tool {
 			"on that list. Use it for one contact; add_contacts_to_list adds many. Without subscription_status a new member is confirmed and another member's status "+
 			"is left as it is. Use unsubscribed to stop campaigns from this list while keeping the record. A "+
 			"complained membership (the contact reported spam) cannot be changed: every call for it is refused. "+
-			"The result is the membership.",
+			automationRunsNote+" The result is the membership.",
 			upsertListContact),
 		newTool(ToolInfo{
 			Name:           "remove_contact_from_list",
@@ -182,8 +191,8 @@ func audienceTools() []tool {
 			Annotations:    annDestructive(),
 		}, "Removes one contact, by ID or email address, from a list, and forgets any unsubscribe that "+
 			"membership recorded. To stop campaigns from the list but keep the unsubscribe, use "+
-			"upsert_list_contact with unsubscribed instead. A complained membership cannot be removed. The "+
-			"result is AhaSend's confirmation.",
+			"upsert_list_contact with unsubscribed instead. A complained membership cannot be removed. "+
+			automationRunsNote+" The result is AhaSend's confirmation.",
 			removeContactFromList),
 	}
 }

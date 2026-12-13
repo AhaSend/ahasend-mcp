@@ -105,12 +105,31 @@ func (f *fakeAPI) onlyCall(t *testing.T) recordedRequest {
 // client-side rate limits.
 func testClient(t *testing.T, baseURL string) *api.APIClient {
 	t.Helper()
+	return testClientWithRetry(t, baseURL, api.RetryConfig{Enabled: false})
+}
+
+// testClientWithRetries returns an ahasend-go client for baseURL that
+// retries a failed request three times, 1 ms apart, without client-side rate
+// limits.
+func testClientWithRetries(t *testing.T, baseURL string) *api.APIClient {
+	t.Helper()
+	return testClientWithRetry(t, baseURL, api.RetryConfig{
+		Enabled:         true,
+		MaxRetries:      3,
+		BackoffStrategy: api.BackoffConstant,
+		BaseDelay:       time.Millisecond,
+		MaxDelay:        time.Millisecond,
+	})
+}
+
+func testClientWithRetry(t *testing.T, baseURL string, retry api.RetryConfig) *api.APIClient {
+	t.Helper()
 	u, err := url.Parse(baseURL)
 	require.NoError(t, err)
 	return api.NewAPIClient(
 		api.WithAPIKey("aha-sk-test"),
 		api.WithRateLimit(false),
-		api.WithRetryConfig(api.RetryConfig{Enabled: false}),
+		api.WithRetryConfig(retry),
 		api.WithHTTPClient(&http.Client{Timeout: 5 * time.Second}),
 		func(cfg *api.Configuration) {
 			cfg.Scheme = u.Scheme
@@ -335,9 +354,13 @@ type toolCase struct {
 	wantQuery map[string]string
 	noQuery   []string       // query parameters that must be absent
 	wantBody  map[string]any // nil: no body
-	status    int            // 0: 200
-	resp      any
-	check     func(t *testing.T, out map[string]any)
+	// wantHeader holds request headers and their values; noHeader the
+	// request headers that must be absent.
+	wantHeader map[string]string
+	noHeader   []string
+	status     int // 0: 200
+	resp       any
+	check      func(t *testing.T, out map[string]any)
 }
 
 // runToolCases runs each case in a subtest named after its tool.
@@ -366,6 +389,12 @@ func runToolCases(t *testing.T, cases []toolCase) {
 				assert.NotContains(t, req.Query, k, "query %s is not sent", k)
 			}
 			assert.Equal(t, tc.wantBody, req.Body)
+			for k, v := range tc.wantHeader {
+				assert.Equal(t, v, req.Header.Get(k), "header %s", k)
+			}
+			for _, k := range tc.noHeader {
+				assert.Empty(t, req.Header.Values(k), "header %s is not sent", k)
+			}
 			if tc.check != nil {
 				tc.check(t, out)
 			}

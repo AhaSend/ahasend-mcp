@@ -193,3 +193,32 @@ func TestMarketingNoteOnlyForABareNotFound(t *testing.T) {
 		})
 	}
 }
+
+func TestNotFoundNotes(t *testing.T) {
+	const (
+		automationsNote = "Automations and events exist only on accounts where AhaSend has turned them on."
+		marketingNote   = "Contacts, contact fields, lists, segments, campaigns and campaign templates exist only " +
+			"on accounts with marketing turned on."
+	)
+	f := newFakeAPI(t)
+	f.handle("GET "+apiPath("/automations/"+testAutomationID), http.StatusNotFound, map[string]any{"message": "Not Found"})
+	f.handle("POST "+apiPath("/automations/preview"), http.StatusNotFound, map[string]any{"message": ""})
+	f.handle("GET "+apiPath("/contacts"), http.StatusNotFound, map[string]any{"message": "Not Found"})
+	cs := connect(t, testOptions(t, f))
+
+	tests := []struct {
+		tool string
+		args map[string]any
+		want string
+	}{
+		{"get_automation", map[string]any{"automation_id": testAutomationID}, automationsNote},
+		{"preview_automation", map[string]any{"type": "marketing", "definition": map[string]any{}}, automationsNote},
+		{"list_contacts", map[string]any{}, marketingNote},
+	}
+	for _, tt := range tests {
+		t.Run(tt.tool, func(t *testing.T) {
+			text := requireToolError(t, callTool(t, cs, tt.tool, tt.args))
+			assert.Equal(t, "Not found in this AhaSend account. "+tt.want, text)
+		})
+	}
+}
