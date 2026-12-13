@@ -60,10 +60,10 @@ const automationDefinitionNote = "A definition is a JSON object in the API's for
 // automationRevisionNote says how a save names the revision it was made
 // from. get_automation, create_automation and update_automation hold it.
 const automationRevisionNote = "An automation has a revision: each update_automation raises it by one and its " +
-	"result gives the new one, and a publish leaves it. update_automation and publish_automation take the " +
-	"revision as you read it, from get_automation, list_automations, or the result of create_automation or " +
-	"update_automation, and change nothing when the automation changed after that read; read it again with " +
-	"get_automation then."
+	"result gives the new one; a publish, pause, resume or stop leaves it. update_automation and " +
+	"publish_automation take the revision as you read it, from get_automation, list_automations, or the result " +
+	"of create_automation or update_automation, and change nothing when a save came after that read; read it " +
+	"again with get_automation then."
 
 // automationProblemsNote says what a draft version's problems are. Each tool
 // that returns them holds it.

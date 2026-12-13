@@ -100,7 +100,7 @@ func publishAutomationTool() tool {
 			"and type, what the publish does in its state, its triggers with their lists and segments, and its " +
 			"emails with their subjects; nothing is published without their yes. Use it when the user wants the " +
 			"draft version to go live. revision is the automation's revision as you read it, from get_automation; " +
-			"when the automation changed after that read, nothing is published, and you read it again. A draft " +
+			"when a save came after that read, nothing is published, and you read it again. A draft " +
 			"version with problems is refused before the user is asked; get_automation lists them. A transactional " +
 			"draft version, and a marketing one with no email step, is published at once. A marketing draft " +
 			"version with an email step comes back validating while AhaSend checks the content of each email, and " +
