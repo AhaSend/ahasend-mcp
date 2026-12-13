@@ -875,7 +875,10 @@ func TestAutomationToolsNeedTheirScopes(t *testing.T) {
 		want  []string
 	}{
 		{"automations:read", reads},
-		{"automations:write", []string{"create_automation", "update_automation", "pause_automation", "stop_automation", "cancel_automation_runs"}},
+		{"automations:write", []string{
+			"create_automation", "update_automation", "pause_automation", "stop_automation", "cancel_automation_runs",
+			"skip_automation_run_wait", "send_automation_run_event", "cancel_automation_run",
+		}},
 		{"automations:delete", []string{"delete_automation"}},
 	}
 	for _, tt := range tests {
@@ -932,4 +935,180 @@ func TestRunStartingWritesHoldTheRunsNote(t *testing.T) {
 	} {
 		assert.Contains(t, descriptions[name], automationRunsNote, name)
 	}
+}
+
+const testRunID = "e5f6a7b8-c9d0-4e1f-8a2b-4c5d6e7f8091"
+
+// automationRunJSON is a sandbox test run that waits on its clock in the step
+// wait.
+func automationRunJSON() map[string]any {
+	return map[string]any{
+		"object": "automation_run", "id": testRunID, "automation_id": testAutomationID, "version_id": testDraftVersionID,
+		"contact_id": testContactID, "status": "active", "reason": nil, "step_id": "wait", "test": true, "sandbox": true,
+		"created_at": fixtureTime, "updated_at": fixtureTime, "entered_step_at": fixtureTime,
+		"wake_at": nil, "clock_at": fixtureTime, "clock_wake_at": "2026-10-04T10:00:00Z", "ended_at": nil,
+		"trigger": map[string]any{
+			"type": "event", "event": "order.paid", "event_id": nil, "occurred_at": fixtureTime,
+			"data": map[string]any{"order_id": "A-1042"},
+		},
+	}
+}
+
+func TestRunTools(t *testing.T) {
+	automation := "/automations/" + testAutomationID
+	run := automation + "/runs/" + testRunID
+	runDetail := automationRunJSON()
+	runDetail["visits"] = []any{
+		map[string]any{
+			"step_id": "thanks", "step_type": "send_email", "seq": 0, "entered_at": fixtureTime, "left_at": fixtureTime,
+			"clock_at": fixtureTime, "exit": "default", "outcome": "done", "detail": map[string]any{"sandbox": true},
+			"message_id": outboundMessageID,
+		},
+		map[string]any{
+			"step_id": "wait", "step_type": "delay", "seq": 1, "entered_at": fixtureTime, "left_at": fixtureTime,
+			"clock_at": nil, "exit": nil, "outcome": "exited", "detail": nil, "message_id": nil,
+		},
+	}
+
+	runToolCases(t, []toolCase{
+		{
+			tool:   "list_automation_runs",
+			args:   map[string]any{"automation_id": testAutomationID, "status": "active", "limit": 5, "cursor": "abc"},
+			method: http.MethodGet, path: automation + "/runs",
+			wantQuery: map[string]string{"status": "active", "limit": "5", "after": "abc"},
+			resp:      page(automationRunJSON()),
+			check: func(t *testing.T, out map[string]any) {
+				assert.Equal(t, testRunID, field(t, out, "runs.0.id"))
+				assert.Equal(t, testContactID, field(t, out, "runs.0.contact_id"))
+				assert.Equal(t, true, field(t, out, "runs.0.test"))
+				assert.Equal(t, true, field(t, out, "runs.0.sandbox"))
+				assert.Equal(t, "2026-10-04T10:00:00Z", field(t, out, "runs.0.clock_wake_at"))
+				assert.Equal(t, map[string]any{
+					"type": "event", "event": "order.paid", "occurred_at": fixtureTime,
+					"data": map[string]any{"order_id": "A-1042"},
+				}, field(t, out, "runs.0.trigger"), "a test run's trigger has no event_id")
+				for _, missing := range []string{"reason", "wake_at", "ended_at", "visits"} {
+					assert.NotContains(t, field(t, out, "runs.0"), missing)
+				}
+				assert.Equal(t, "next-page", out["next_cursor"])
+			},
+		},
+		{
+			tool: "get_automation_run", args: map[string]any{"automation_id": testAutomationID, "run_id": testRunID},
+			method: http.MethodGet, path: run, resp: runDetail,
+			check: func(t *testing.T, out map[string]any) {
+				assert.Equal(t, "wait", out["step_id"])
+				assert.Equal(t, outboundMessageID, field(t, out, "visits.0.message_id"))
+				assert.Equal(t, true, field(t, out, "visits.0.detail.sandbox"))
+				assert.Equal(t, "default", field(t, out, "visits.0.exit"))
+				for _, missing := range []string{"detail", "message_id", "exit", "clock_at"} {
+					assert.NotContains(t, field(t, out, "visits.1"), missing)
+				}
+			},
+		},
+		{
+			tool: "list_contact_automation_runs", args: map[string]any{"contact": " Ann@Example.org "},
+			method: http.MethodGet, path: "/contacts/ann@example.org/automation-runs",
+			wantQuery: map[string]string{"limit": "20"},
+			resp:      page(automationRunJSON()),
+			check: func(t *testing.T, out map[string]any) {
+				assert.Equal(t, testRunID, field(t, out, "runs.0.id"))
+			},
+		},
+		{
+			tool:   "start_automation_test_run",
+			args:   map[string]any{"automation_id": testAutomationID, "version": "published", "contact_id": testContactID},
+			method: http.MethodPost, path: automation + "/test", status: http.StatusCreated,
+			wantBody: map[string]any{"version": "published", "contact_id": testContactID},
+			resp:     automationRunJSON(),
+			check: func(t *testing.T, out map[string]any) {
+				assert.Equal(t, testRunID, out["id"])
+				assert.Equal(t, "active", out["status"])
+			},
+		},
+		{
+			tool:   "skip_automation_run_wait",
+			args:   map[string]any{"automation_id": testAutomationID, "run_id": testRunID, "step_id": "wait"},
+			method: http.MethodPost, path: run + "/skip-wait",
+			wantBody: map[string]any{"step_id": "wait"},
+			resp:     success("The run's wait is skipped."),
+			check: func(t *testing.T, out map[string]any) {
+				assert.Equal(t, "The run's wait is skipped.", out["message"])
+			},
+		},
+		{
+			tool: "send_automation_run_event",
+			args: map[string]any{
+				"automation_id": testAutomationID, "run_id": testRunID, "step_id": "await",
+				"data": map[string]any{"order_id": "A-1042"},
+			},
+			method: http.MethodPost, path: run + "/event",
+			wantBody: map[string]any{"step_id": "await", "data": map[string]any{"order_id": "A-1042"}},
+			resp:     success("The run received the event."),
+			check: func(t *testing.T, out map[string]any) {
+				assert.Equal(t, "The run received the event.", out["message"])
+			},
+		},
+		{
+			tool: "cancel_automation_run", args: map[string]any{"automation_id": testAutomationID, "run_id": testRunID},
+			method: http.MethodPost, path: run + "/cancel", resp: success("The run is cancelled."),
+			check: func(t *testing.T, out map[string]any) { assert.Equal(t, "The run is cancelled.", out["message"]) },
+		},
+	})
+}
+
+func TestStartAutomationTestRunSendsItsRequest(t *testing.T) {
+	runToolCases(t, []toolCase{{
+		tool: "start_automation_test_run",
+		args: map[string]any{
+			"automation_id": testAutomationID, "version": " draft ", "email": " Ann@Example.org ",
+			"data": map[string]any{"order_id": "A-1042", "total": 129.5}, "sandbox": true, "trigger_position": 0,
+		},
+		method: http.MethodPost, path: "/automations/" + testAutomationID + "/test", status: http.StatusCreated,
+		wantBody: map[string]any{
+			"version": "draft", "email": "ann@example.org", "data": map[string]any{"order_id": "A-1042", "total": 129.5},
+			"sandbox": true, "trigger_position": float64(0),
+		},
+		resp: automationRunJSON(),
+	}})
+}
+
+func TestRunToolsRefuseMalformedIDs(t *testing.T) {
+	tests := []struct {
+		tool string
+		args map[string]any
+		want string
+	}{
+		{"get_automation_run", map[string]any{"automation_id": testAutomationID, "run_id": "not-an-id"}, "run_id must be an ID"},
+		{"cancel_automation_run", map[string]any{"automation_id": "not-an-id", "run_id": testRunID}, "automation_id must be an ID"},
+		{"start_automation_test_run", map[string]any{"automation_id": testAutomationID, "version": "draft", "contact_id": "not-an-id"}, "contact_id must be an ID"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.tool, func(t *testing.T) {
+			f := newFakeAPI(t)
+			rec := &fakeRecorder{}
+			opts := testOptions(t, f)
+			opts.Recorder = rec
+			cs := connect(t, opts)
+
+			text := requireToolError(t, callTool(t, cs, tt.tool, tt.args))
+			assert.Contains(t, text, tt.want)
+			assert.Empty(t, f.calls(), "no API call")
+			assert.Equal(t, ErrorKindInvalidInput, rec.only(t).ErrorKind)
+		})
+	}
+}
+
+func TestRunToolsKeepTheAPIRefusal(t *testing.T) {
+	const refusal = "The run is not an active test run that waits on its clock at step wait."
+	f := newFakeAPI(t)
+	f.handle("POST "+apiPath("/automations/"+testAutomationID+"/runs/"+testRunID+"/skip-wait"), http.StatusConflict,
+		map[string]any{"message": refusal})
+	cs := connect(t, testOptions(t, f))
+
+	text := requireToolError(t, callTool(t, cs, "skip_automation_run_wait", map[string]any{
+		"automation_id": testAutomationID, "run_id": testRunID, "step_id": "wait",
+	}))
+	assert.Contains(t, text, "HTTP 409")
+	assert.Contains(t, text, refusal)
 }

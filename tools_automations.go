@@ -14,6 +14,7 @@ import (
 	"github.com/AhaSend/ahasend-go/models/common"
 	"github.com/AhaSend/ahasend-go/models/requests"
 	"github.com/AhaSend/ahasend-go/models/responses"
+	"github.com/google/uuid"
 )
 
 // automationDefinitionNote says how to write an automation definition. Each
@@ -222,6 +223,100 @@ func automationsTools() []tool {
 			"data. The result holds how the run ended, each step it went through with what the step would have "+
 			"done, and the run data at the end. "+automationDefinitionNote,
 			simulateAutomation),
+		newTool(ToolInfo{
+			Name:           "list_automation_runs",
+			Title:          "List automation runs",
+			Toolset:        ToolsetAutomations,
+			RequiredScopes: []string{"automations:read", "contacts:read"},
+			Annotations:    annRead(),
+		}, "Lists the runs of an automation, newest first, test runs among them, or only the runs in status. A "+
+			"run is one contact's way through the steps. Use it to see which contacts are in the automation, "+
+			"where they are, and how their runs ended. A run is kept 30 days after it ends. Each run holds its "+
+			"status, its step, its times and what started it; get_automation_run adds the steps it went "+
+			"through. The result holds one page and a next_cursor for the page after it.",
+			listAutomationRuns),
+		newTool(ToolInfo{
+			Name:           "get_automation_run",
+			Title:          "Get automation run",
+			Toolset:        ToolsetAutomations,
+			RequiredScopes: []string{"automations:read", "contacts:read"},
+			Annotations:    annRead(),
+		}, "Returns one run of an automation with what started it and its visits: each step that the run left "+
+			"or ended in, in order, with the exit, the outcome and what the step reports. Use it to see why a run "+
+			"took its path or ended, and which step a test run waits in before skip_automation_run_wait or "+
+			"send_automation_run_event. The visit of an email step has the message_id of the email it sent, "+
+			"which get_message and diagnose_message take.",
+			getAutomationRun),
+		newTool(ToolInfo{
+			Name:           "list_contact_automation_runs",
+			Title:          "List a contact's automation runs",
+			Toolset:        ToolsetAutomations,
+			RequiredScopes: []string{"automations:read", "contacts:read"},
+			Annotations:    annRead(),
+		}, "Lists the runs of one contact, found by ID or email address, in every automation that is not "+
+			"deleted, newest first, test runs among them. Use it to see which automations a contact is in or "+
+			"went through. A run is kept 30 days after it ends. The result holds one page and a next_cursor for "+
+			"the page after it.",
+			listContactAutomationRuns),
+		newTool(ToolInfo{
+			Name:           "start_automation_test_run",
+			Title:          "Start automation test run",
+			Toolset:        ToolsetAutomations,
+			RequiredScopes: []string{"automations:write", "contacts:read"},
+			Annotations:    annWriteOpenWorld(),
+		}, "Starts a test run of an automation's draft or published version for one contact, as the trigger at "+
+			"trigger_position would start it. Name the contact by one of contact_id, email and external_id. A "+
+			"test run acts for real on its contact: its emails go out, and the contact and its lists change. "+
+			"sandbox makes each email a sandbox message, which is not delivered, while the other steps still "+
+			"act; prefer sandbox to check a path without delivering. Use it to check an automation before or "+
+			"after a publish. A test run starts also when the automation is not active, and a test run of a "+
+			"paused automation is held in its step until the automation is resumed. Its clock moves only with "+
+			"skip_automation_run_wait, so no delay or time-out ends by itself. A wait_for_event step goes on "+
+			"when it gets its event: from send_automation_run_event, or a stored event of the contact that the "+
+			"step waits for, such as one from send_event. A test run that stays in one step for 7 days ends as "+
+			"cancelled. A draft version with any problem is refused. A test of the draft version without "+
+			"sandbox also refuses an email that would not pass the content checks of a publish (the unsubscribe "+
+			"link aside); a sandbox test makes none of those checks, so a sandbox test that starts does not show "+
+			"that a publish will pass. A test of a marketing draft version without sandbox counts each of its "+
+			"email steps toward the account's daily test emails, which campaign tests count too; a sandbox test "+
+			"and a test of the published version count none. The result is the run; get_automation_run shows the "+
+			"steps it went through.",
+			startAutomationTestRun),
+		newTool(ToolInfo{
+			Name:           "skip_automation_run_wait",
+			Title:          "Skip test run wait",
+			Toolset:        ToolsetAutomations,
+			RequiredScopes: []string{"automations:write"},
+			Annotations:    annWriteOpenWorld(),
+		}, "Moves a test run's clock to the end of its wait in step_id, the step that get_automation_run shows "+
+			"it in, and the run goes on: a delay step leaves, and a wait_for_event step leaves by timeout. The "+
+			"steps after it act for real, emails among them. Use it to take a test run past a wait. A repeat "+
+			"after the run moved on changes nothing. It is refused with 409 when the run is not a test run "+
+			"waiting at that step. The result is AhaSend's confirmation.",
+			skipAutomationRunWait),
+		newTool(ToolInfo{
+			Name:           "send_automation_run_event",
+			Title:          "Send test run event",
+			Toolset:        ToolsetAutomations,
+			RequiredScopes: []string{"automations:write"},
+			Annotations:    annWriteOpenWorld(),
+		}, "Gives a test run at a wait_for_event step (step_id) the event that the step waits for, with data, "+
+			"and the run goes on by received. The event is for this run only: it is not stored and starts, wakes "+
+			"or ends no other run. It can end this run by an exit rule, as a stored event would. The steps after "+
+			"it act for real, emails among them. Use it to test the path after an event without sending a real "+
+			"one. It is refused with 409 when the run is not a test run at that step, or the step has its event "+
+			"already. The result is AhaSend's confirmation.",
+			sendAutomationRunEvent),
+		newTool(ToolInfo{
+			Name:           "cancel_automation_run",
+			Title:          "Cancel automation run",
+			Toolset:        ToolsetAutomations,
+			RequiredScopes: []string{"automations:write"},
+			Annotations:    annDestructive(),
+		}, "Ends one live run of an automation, a test run or not, as cancelled. It is refused with 409 when the "+
+			"run has ended. Use it only when the user asks to cancel the run. The result is AhaSend's "+
+			"confirmation.",
+			cancelAutomationRun),
 	}
 }
 
@@ -969,7 +1064,7 @@ func simulateAutomation(ctx context.Context, env *toolEnv, in simulateAutomation
 	if err != nil {
 		return automationSimulationOutput{}, err
 	}
-	contactID, err := parseOptionalID("contact_id", in.ContactID)
+	contact, err := readContactKeys(in.ContactID, in.Email, in.ExternalID)
 	if err != nil {
 		return automationSimulationOutput{}, err
 	}
@@ -981,9 +1076,9 @@ func simulateAutomation(ctx context.Context, env *toolEnv, in simulateAutomation
 		Type:            strings.TrimSpace(in.Type),
 		Timezone:        optionalString(strings.TrimSpace(in.Timezone)),
 		Definition:      *definition,
-		ContactID:       contactID,
-		Email:           optionalString(strings.ToLower(strings.TrimSpace(in.Email))),
-		ExternalID:      optionalString(in.ExternalID),
+		ContactID:       contact.contactID,
+		Email:           contact.email,
+		ExternalID:      contact.externalID,
 		EventID:         eventID,
 		TriggerPosition: in.TriggerPosition,
 		Data:            in.Data,
@@ -1013,4 +1108,287 @@ func simulateAutomation(ctx context.Context, env *toolEnv, in simulateAutomation
 		})
 	}
 	return out, nil
+}
+
+// Runs.
+
+// automationRunTrigger is what started a run.
+type automationRunTrigger struct {
+	Type       string         `json:"type" jsonschema:"The type of the trigger that started the run: event, list, segment or contact."`
+	Event      string         `json:"event" jsonschema:"A custom event's name for an event trigger; the contact event, such as contact.subscribed, for a list or contact trigger; segment.entered or segment.exited for a segment trigger."`
+	EventID    string         `json:"event_id,omitempty" jsonschema:"The stored event's ID; missing for a segment trigger and for a test run."`
+	OccurredAt time.Time      `json:"occurred_at" jsonschema:"When the event happened."`
+	Data       map[string]any `json:"data,omitempty" jsonschema:"The event's data, which conditions and emails read as trigger.data: a custom event's data, the contact event's data for a list or contact trigger, or the segment_id for a segment trigger. Missing when it is empty."`
+}
+
+// automationRunOutput is one run of an automation for one contact.
+type automationRunOutput struct {
+	ID            string               `json:"id" jsonschema:"Run ID."`
+	AutomationID  string               `json:"automation_id" jsonschema:"The run's automation."`
+	VersionID     string               `json:"version_id" jsonschema:"The version that the run runs on. A test run of the draft version runs on a copy of it, which list_automation_versions leaves out."`
+	ContactID     string               `json:"contact_id" jsonschema:"The run's contact."`
+	Status        string               `json:"status" jsonschema:"active: live, in its step or waiting in it; paused: live and held in its step, because the automation is paused; completed: the run left a step by an exit with no next step; exited: an exit step, an exit rule, a built-in exit of a marketing automation (the contact unsubscribed, complained or left the run's list), or an email that the contact could not get with no not_sent step ended it; failed: a step failed for good; cancelled: a cancel ended it, or a test run stayed in one step for 7 days."`
+	Reason        string               `json:"reason,omitempty" jsonschema:"Why the run ended; missing for a live run and for a completed one."`
+	StepID        string               `json:"step_id" jsonschema:"The step that the run is in, or ended in."`
+	Test          bool                 `json:"test" jsonschema:"True for a test run, which start_automation_test_run started. A test run acts for real on its contact, and counts in no entry rule."`
+	Sandbox       bool                 `json:"sandbox" jsonschema:"True when the emails of a test run go to the sandbox and are not delivered."`
+	CreatedAt     time.Time            `json:"created_at" jsonschema:"When the run started."`
+	UpdatedAt     time.Time            `json:"updated_at" jsonschema:"When the run last changed."`
+	EnteredStepAt time.Time            `json:"entered_step_at" jsonschema:"When the run reached its step."`
+	WakeAt        *time.Time           `json:"wake_at,omitempty" jsonschema:"When the run is next due; a paused run is due only after a resume. Missing when the run has ended, and while a test run waits on its clock."`
+	ClockAt       *time.Time           `json:"clock_at,omitempty" jsonschema:"The time on a test run's clock, which starts at the time of the start and moves only with skip_automation_run_wait. An email step reads the real time; every other step reads this clock. Missing for a run that is not a test run."`
+	ClockWakeAt   *time.Time           `json:"clock_wake_at,omitempty" jsonschema:"The time on a test run's clock at which its wait ends. The run goes on after skip_automation_run_wait, or, at a wait_for_event step, after its event: send_automation_run_event, or a stored event from send_event. Missing when the run does not wait on its clock, and for a run that is not a test run."`
+	EndedAt       *time.Time           `json:"ended_at,omitempty" jsonschema:"When the run ended; missing while it is live."`
+	Trigger       automationRunTrigger `json:"trigger" jsonschema:"What started the run."`
+}
+
+func automationRunFrom(r *responses.AutomationRun) automationRunOutput {
+	out := automationRunOutput{
+		ID:            r.ID.String(),
+		AutomationID:  r.AutomationID.String(),
+		VersionID:     r.VersionID.String(),
+		ContactID:     r.ContactID.String(),
+		Status:        r.Status,
+		Reason:        deref(r.Reason),
+		StepID:        r.StepID,
+		Test:          r.Test,
+		Sandbox:       r.Sandbox,
+		CreatedAt:     r.CreatedAt,
+		UpdatedAt:     r.UpdatedAt,
+		EnteredStepAt: r.EnteredStepAt,
+		WakeAt:        r.WakeAt,
+		ClockAt:       r.ClockAt,
+		ClockWakeAt:   r.ClockWakeAt,
+		EndedAt:       r.EndedAt,
+		Trigger: automationRunTrigger{
+			Type:       r.Trigger.Type,
+			Event:      r.Trigger.Event,
+			OccurredAt: r.Trigger.OccurredAt,
+			Data:       r.Trigger.Data,
+		},
+	}
+	if r.Trigger.EventID != nil {
+		out.Trigger.EventID = r.Trigger.EventID.String()
+	}
+	return out
+}
+
+type automationRunsOutput struct {
+	Runs []automationRunOutput `json:"runs" jsonschema:"This page's runs, newest first."`
+	pageOutput
+}
+
+func automationRunsFrom(resp *responses.PaginatedAutomationRunsResponse) automationRunsOutput {
+	out := automationRunsOutput{Runs: []automationRunOutput{}, pageOutput: contactPageOutputFrom(resp.Pagination)}
+	for i := range resp.Data {
+		out.Runs = append(out.Runs, automationRunFrom(&resp.Data[i]))
+	}
+	return out
+}
+
+type listAutomationRunsInput struct {
+	pageInput
+	AutomationID string `json:"automation_id" jsonschema:"Automation ID."`
+	Status       string `json:"status,omitempty" jsonschema:"Only the runs in this status: active, paused, completed, exited, failed or cancelled."`
+}
+
+func listAutomationRuns(ctx context.Context, env *toolEnv, in listAutomationRunsInput) (automationRunsOutput, error) {
+	id, err := parseID("automation_id", in.AutomationID)
+	if err != nil {
+		return automationRunsOutput{}, err
+	}
+	page, err := in.params()
+	if err != nil {
+		return automationRunsOutput{}, err
+	}
+	resp, _, err := env.client.AutomationsAPI.GetAutomationRuns(ctx, env.accountID, id, requests.GetAutomationRunsParams{
+		Status: optionalString(strings.TrimSpace(in.Status)),
+		Limit:  page.Limit,
+		After:  page.After,
+	})
+	if err != nil {
+		return automationRunsOutput{}, err
+	}
+	return automationRunsFrom(resp), nil
+}
+
+type automationRunInput struct {
+	AutomationID string `json:"automation_id" jsonschema:"Automation ID."`
+	RunID        string `json:"run_id" jsonschema:"Run ID."`
+}
+
+// ids reads the automation and run IDs.
+func (in automationRunInput) ids() (automationID, runID uuid.UUID, err error) {
+	if automationID, err = parseID("automation_id", in.AutomationID); err != nil {
+		return uuid.Nil, uuid.Nil, err
+	}
+	if runID, err = parseID("run_id", in.RunID); err != nil {
+		return uuid.Nil, uuid.Nil, err
+	}
+	return automationID, runID, nil
+}
+
+// automationStepVisit is a run's visit of one step.
+type automationStepVisit struct {
+	StepID    string         `json:"step_id" jsonschema:"Step ID."`
+	StepType  string         `json:"step_type" jsonschema:"The step's type, such as send_email."`
+	Seq       int            `json:"seq" jsonschema:"The run's step counter at the visit; it grows by one each time the run leaves a step."`
+	EnteredAt time.Time      `json:"entered_at" jsonschema:"When the run reached the step."`
+	LeftAt    time.Time      `json:"left_at" jsonschema:"When the run left the step, or ended in it."`
+	ClockAt   *time.Time     `json:"clock_at,omitempty" jsonschema:"The time on a test run's clock when the run left the step, or ended in it; missing for a run that is not a test run."`
+	Exit      string         `json:"exit,omitempty" jsonschema:"The exit that the run left by, such as default or timeout; missing when the run ended in the step."`
+	Outcome   string         `json:"outcome" jsonschema:"done, skipped (left by the exit with nothing done; detail says why), failed or exited."`
+	Detail    map[string]any `json:"detail,omitempty" jsonschema:"What the step reports of the visit, such as why an email was not sent; missing when it reports nothing."`
+	MessageID string         `json:"message_id,omitempty" jsonschema:"The ID of the email that an email step sent, which get_message and diagnose_message take; missing for every other visit."`
+}
+
+// automationRunDetail is a run with its visits.
+type automationRunDetail struct {
+	automationRunOutput
+	Visits []automationStepVisit `json:"visits" jsonschema:"The steps that the run left or ended in, in order."`
+}
+
+func getAutomationRun(ctx context.Context, env *toolEnv, in automationRunInput) (automationRunDetail, error) {
+	automationID, runID, err := in.ids()
+	if err != nil {
+		return automationRunDetail{}, err
+	}
+	r, _, err := env.client.AutomationsAPI.GetAutomationRun(ctx, env.accountID, automationID, runID)
+	if err != nil {
+		return automationRunDetail{}, err
+	}
+	out := automationRunDetail{automationRunOutput: automationRunFrom(&r.AutomationRun), Visits: []automationStepVisit{}}
+	for _, v := range r.Visits {
+		visit := automationStepVisit{
+			StepID:    v.StepID,
+			StepType:  v.StepType,
+			Seq:       v.Seq,
+			EnteredAt: v.EnteredAt,
+			LeftAt:    v.LeftAt,
+			ClockAt:   v.ClockAt,
+			Exit:      deref(v.Exit),
+			Outcome:   v.Outcome,
+			Detail:    v.Detail,
+		}
+		if v.MessageID != nil {
+			visit.MessageID = v.MessageID.String()
+		}
+		out.Visits = append(out.Visits, visit)
+	}
+	return out, nil
+}
+
+type listContactAutomationRunsInput struct {
+	pageInput
+	Contact string `json:"contact" jsonschema:"The contact's ID or email address."`
+}
+
+func listContactAutomationRuns(ctx context.Context, env *toolEnv, in listContactAutomationRunsInput) (automationRunsOutput, error) {
+	ref, err := contactRef(in.Contact)
+	if err != nil {
+		return automationRunsOutput{}, err
+	}
+	page, err := in.params()
+	if err != nil {
+		return automationRunsOutput{}, err
+	}
+	resp, _, err := env.client.AutomationsAPI.GetContactAutomationRuns(ctx, env.accountID, ref, requests.GetContactAutomationRunsParams{
+		Limit: page.Limit,
+		After: page.After,
+	})
+	if err != nil {
+		return automationRunsOutput{}, err
+	}
+	return automationRunsFrom(resp), nil
+}
+
+type startAutomationTestRunInput struct {
+	AutomationID    string         `json:"automation_id" jsonschema:"Automation ID."`
+	Version         string         `json:"version" jsonschema:"draft or published: the version that the run uses. A test of the draft version runs on a copy of it, so a later update_automation does not change the run."`
+	ContactID       string         `json:"contact_id,omitempty" jsonschema:"The contact's ID. Name the contact by one of contact_id, email and external_id."`
+	Email           string         `json:"email,omitempty" jsonschema:"The contact's email address."`
+	ExternalID      string         `json:"external_id,omitempty" jsonschema:"The contact's external ID: your own ID for the contact."`
+	TriggerPosition *int           `json:"trigger_position,omitempty" jsonschema:"The position in the version's triggers, from 0, of the trigger that starts the run. Default the first trigger."`
+	Data            map[string]any `json:"data,omitempty" jsonschema:"The event's data, for an event trigger only. It is converted to the types of the event's name, and the trigger's filter does not apply to a test run."`
+	Sandbox         bool           `json:"sandbox,omitempty" jsonschema:"True to make each email of the run a sandbox message, which is not delivered; the other steps still act. Default false."`
+}
+
+func startAutomationTestRun(ctx context.Context, env *toolEnv, in startAutomationTestRunInput) (automationRunOutput, error) {
+	id, err := parseID("automation_id", in.AutomationID)
+	if err != nil {
+		return automationRunOutput{}, err
+	}
+	contact, err := readContactKeys(in.ContactID, in.Email, in.ExternalID)
+	if err != nil {
+		return automationRunOutput{}, err
+	}
+	var sandbox *bool
+	if in.Sandbox {
+		sandbox = ptr(true)
+	}
+	r, _, err := env.client.AutomationsAPI.TestAutomation(ctx, env.accountID, id, requests.TestAutomationRequest{
+		Version:         strings.TrimSpace(in.Version),
+		ContactID:       contact.contactID,
+		Email:           contact.email,
+		ExternalID:      contact.externalID,
+		TriggerPosition: in.TriggerPosition,
+		Data:            in.Data,
+		Sandbox:         sandbox,
+	})
+	if err != nil {
+		return automationRunOutput{}, err
+	}
+	return automationRunFrom(r), nil
+}
+
+type skipAutomationRunWaitInput struct {
+	automationRunInput
+	StepID string `json:"step_id" jsonschema:"The ID of the step that the test run waits in: the run's step_id in get_automation_run."`
+}
+
+func skipAutomationRunWait(ctx context.Context, env *toolEnv, in skipAutomationRunWaitInput) (confirmationOutput, error) {
+	automationID, runID, err := in.ids()
+	if err != nil {
+		return confirmationOutput{}, err
+	}
+	resp, _, err := env.client.AutomationsAPI.SkipAutomationRunWait(ctx, env.accountID, automationID, runID, requests.AutomationRunSkipWaitRequest{
+		StepID: strings.TrimSpace(in.StepID),
+	})
+	if err != nil {
+		return confirmationOutput{}, err
+	}
+	return confirmationOutput{Message: resp.Message}, nil
+}
+
+type sendAutomationRunEventInput struct {
+	automationRunInput
+	StepID string         `json:"step_id" jsonschema:"The ID of the wait_for_event step that the test run waits in: the run's step_id in get_automation_run."`
+	Data   map[string]any `json:"data,omitempty" jsonschema:"The event's data. It is converted to the types of the event's name, and must pass the step's filter."`
+}
+
+func sendAutomationRunEvent(ctx context.Context, env *toolEnv, in sendAutomationRunEventInput) (confirmationOutput, error) {
+	automationID, runID, err := in.ids()
+	if err != nil {
+		return confirmationOutput{}, err
+	}
+	resp, _, err := env.client.AutomationsAPI.SendAutomationRunEvent(ctx, env.accountID, automationID, runID, requests.AutomationRunEventRequest{
+		StepID: strings.TrimSpace(in.StepID),
+		Data:   in.Data,
+	})
+	if err != nil {
+		return confirmationOutput{}, err
+	}
+	return confirmationOutput{Message: resp.Message}, nil
+}
+
+func cancelAutomationRun(ctx context.Context, env *toolEnv, in automationRunInput) (confirmationOutput, error) {
+	automationID, runID, err := in.ids()
+	if err != nil {
+		return confirmationOutput{}, err
+	}
+	resp, _, err := env.client.AutomationsAPI.CancelAutomationRun(ctx, env.accountID, automationID, runID)
+	if err != nil {
+		return confirmationOutput{}, err
+	}
+	return confirmationOutput{Message: resp.Message}, nil
 }

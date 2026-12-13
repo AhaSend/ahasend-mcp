@@ -199,8 +199,8 @@ func isUnavailable(err error) bool {
 	return errors.As(err, &apiErr) && apiErr.StatusCode == http.StatusServiceUnavailable
 }
 
-// slowReadError is the text of a 503 from a read of a contact's events, which
-// the API answers when it cannot read them within 15 seconds. Such a read is
+// slowReadError is the text of a 503 from a read of events, which the API
+// answers when it cannot read them within 15 seconds. Such a read is
 // made without the client's retries, which would repeat it and make the agent
 // wait about a minute for the same answer.
 func slowReadError(text string) *toolError {

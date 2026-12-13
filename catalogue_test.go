@@ -42,6 +42,7 @@ func TestDestructiveToolsSayOnlyWhenTheUserAsks(t *testing.T) {
 	}
 	for _, name := range []string{
 		"delete_contact_field", "delete_automation", "pause_automation", "stop_automation", "cancel_automation_runs",
+		"cancel_automation_run", "delete_event_name",
 	} {
 		assert.Contains(t, descriptions[name], "Use it only when the user asks", name)
 	}
@@ -152,6 +153,19 @@ func TestCatalogueScopesAndAnnotations(t *testing.T) {
 		{"get_automation_stats", ToolsetAutomations, []string{"automations:read"}, read},
 		{"preview_automation", ToolsetAutomations, []string{"automations:read", "contacts:read"}, read},
 		{"simulate_automation", ToolsetAutomations, []string{"automations:read", "contacts:read"}, read},
+		{"list_automation_runs", ToolsetAutomations, []string{"automations:read", "contacts:read"}, read},
+		{"get_automation_run", ToolsetAutomations, []string{"automations:read", "contacts:read"}, read},
+		{"list_contact_automation_runs", ToolsetAutomations, []string{"automations:read", "contacts:read"}, read},
+		{"start_automation_test_run", ToolsetAutomations, []string{"automations:write", "contacts:read"}, writeOpen},
+		{"skip_automation_run_wait", ToolsetAutomations, []string{"automations:write"}, writeOpen},
+		{"send_automation_run_event", ToolsetAutomations, []string{"automations:write"}, writeOpen},
+		{"cancel_automation_run", ToolsetAutomations, []string{"automations:write"}, destructive},
+		{"send_event", ToolsetAutomations, []string{"events:send"}, writeOpen},
+		{"list_events", ToolsetAutomations, []string{"events:read", "contacts:read"}, read},
+		{"list_event_names", ToolsetAutomations, []string{"events:read"}, read},
+		{"get_event_name", ToolsetAutomations, []string{"events:read"}, read},
+		{"save_event_name", ToolsetAutomations, []string{"events:write"}, writeIdem},
+		{"delete_event_name", ToolsetAutomations, []string{"events:delete"}, destructive},
 		{"get_account", ToolsetManagement, []string{"accounts:read"}, read},
 		{"list_webhooks", ToolsetManagement, []string{"webhooks:read"}, read},
 		{"get_webhook", ToolsetManagement, []string{"webhooks:read"}, read},
@@ -224,6 +238,10 @@ func TestOfferedScopes(t *testing.T) {
 		"domains:delete:all",
 		"domains:read",
 		"domains:write",
+		"events:delete",
+		"events:read",
+		"events:send",
+		"events:write",
 		"lists:delete",
 		"lists:read",
 		"lists:write",

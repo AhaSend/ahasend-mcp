@@ -226,6 +226,14 @@ func listedNames(t *testing.T, cs *mcp.ClientSession) []string {
 	return names
 }
 
+// listedWith lists the tools of a connection whose key holds scopes.
+func listedWith(t *testing.T, scopes ...string) []string {
+	t.Helper()
+	opts := testOptions(t, newFakeAPI(t))
+	opts.Scopes = scopes
+	return listedNames(t, connect(t, opts))
+}
+
 // toolNames lists the catalogue's tool names, optionally only one toolset's.
 func toolNames(toolset string) []string {
 	var names []string

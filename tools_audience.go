@@ -207,6 +207,29 @@ func contactRef(value string) (string, error) {
 	return value, nil
 }
 
+// contactKeys name a contact in a body or query, as the API names them.
+type contactKeys struct {
+	contactID  *uuid.UUID
+	email      *string
+	externalID *string
+}
+
+// readContactKeys reads the contact inputs of a body or query: contact_id by
+// parseOptionalID, email trimmed and lower-cased, and external_id as given.
+// An empty input sends nothing; the API checks which combination it takes and
+// names the fault.
+func readContactKeys(contactID, email, externalID string) (contactKeys, error) {
+	id, err := parseOptionalID("contact_id", contactID)
+	if err != nil {
+		return contactKeys{}, err
+	}
+	return contactKeys{
+		contactID:  id,
+		email:      optionalString(strings.ToLower(strings.TrimSpace(email))),
+		externalID: optionalString(externalID),
+	}, nil
+}
+
 // contactOutput is one contact.
 type contactOutput struct {
 	ID               string         `json:"id" jsonschema:"Contact ID."`
