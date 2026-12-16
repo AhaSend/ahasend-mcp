@@ -14,8 +14,10 @@ import (
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 )
 
-// DefaultMaxRecipientsPerSend is the one-off send limit used when
-// Options.MaxRecipientsPerSend is zero.
+// DefaultMaxRecipientsPerSend is the limit used when
+// Options.MaxRecipientsPerSend is zero: the most recipients of a one-off send,
+// and the most contacts of an add_contacts_to_list call that can send
+// confirmation emails.
 const DefaultMaxRecipientsPerSend = 50
 
 // minConfirmationKeyLen is the shortest ConfirmationKey NewServer accepts.

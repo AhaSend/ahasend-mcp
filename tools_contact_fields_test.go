@@ -123,6 +123,6 @@ func TestContactFieldNotFoundNamesTheMarketingCause(t *testing.T) {
 	cs := connect(t, testOptions(t, f))
 
 	text := requireToolError(t, callTool(t, cs, "list_contact_fields", map[string]any{}))
-	assert.Equal(t, "Not found in this AhaSend account. Contacts, contact fields, lists, segments, campaigns and "+
-		"campaign templates exist only on accounts with marketing turned on.", text)
+	assert.Equal(t, "Not found in this AhaSend account. Contacts, contact fields, lists, segments, sign-up forms, "+
+		"consent records, campaigns and campaign templates exist only on accounts with marketing turned on.", text)
 }

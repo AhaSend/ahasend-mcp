@@ -42,7 +42,7 @@ func TestDestructiveToolsSayOnlyWhenTheUserAsks(t *testing.T) {
 	}
 	for _, name := range []string{
 		"delete_contact_field", "delete_automation", "pause_automation", "stop_automation", "cancel_automation_runs",
-		"cancel_automation_run", "delete_event_name",
+		"cancel_automation_run", "delete_event_name", "turn_off_form", "delete_form",
 	} {
 		assert.Contains(t, descriptions[name], "Use it only when the user asks", name)
 	}
@@ -114,8 +114,8 @@ func TestCatalogueScopesAndAnnotations(t *testing.T) {
 		{"update_list", ToolsetAudience, []string{"lists:write"}, write},
 		{"delete_list", ToolsetAudience, []string{"lists:delete"}, destructive},
 		{"list_list_contacts", ToolsetAudience, []string{"lists:read"}, read},
-		{"add_contacts_to_list", ToolsetAudience, []string{"lists:write"}, write},
-		{"upsert_list_contact", ToolsetAudience, []string{"lists:write"}, write},
+		{"add_contacts_to_list", ToolsetAudience, []string{"lists:write"}, writeOpen},
+		{"upsert_list_contact", ToolsetAudience, []string{"lists:write"}, writeOpen},
 		{"remove_contact_from_list", ToolsetAudience, []string{"lists:write"}, destructive},
 		{"list_segments", ToolsetAudience, []string{"segments:read"}, read},
 		{"get_segment", ToolsetAudience, []string{"segments:read"}, read},
@@ -129,6 +129,16 @@ func TestCatalogueScopesAndAnnotations(t *testing.T) {
 		{"create_contact_field", ToolsetAudience, []string{"contact-fields:write"}, write},
 		{"update_contact_field", ToolsetAudience, []string{"contact-fields:write"}, write},
 		{"delete_contact_field", ToolsetAudience, []string{"contact-fields:delete"}, destructive},
+		{"list_forms", ToolsetAudience, []string{"forms:read"}, read},
+		{"get_form", ToolsetAudience, []string{"forms:read"}, read},
+		{"create_form", ToolsetAudience, []string{"forms:write"}, write},
+		{"update_form", ToolsetAudience, []string{"forms:write"}, write},
+		{"publish_form", ToolsetAudience, []string{"forms:write"}, writeOpen},
+		{"turn_on_form", ToolsetAudience, []string{"forms:write"}, writeOpen},
+		{"turn_off_form", ToolsetAudience, []string{"forms:write"}, destructive},
+		{"delete_form", ToolsetAudience, []string{"forms:delete"}, destructive},
+		{"list_consent_records", ToolsetAudience, []string{"contacts:read"}, read},
+		{"get_consent_record", ToolsetAudience, []string{"contacts:read"}, read},
 		{"list_campaigns", ToolsetCampaigns, []string{"campaigns:read"}, read},
 		{"get_campaign", ToolsetCampaigns, []string{"campaigns:read"}, read},
 		{"create_campaign", ToolsetCampaigns, []string{"campaigns:write"}, write},
@@ -244,6 +254,9 @@ func TestOfferedScopes(t *testing.T) {
 		"events:read",
 		"events:send",
 		"events:write",
+		"forms:delete",
+		"forms:read",
+		"forms:write",
 		"lists:delete",
 		"lists:read",
 		"lists:write",

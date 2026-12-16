@@ -126,7 +126,8 @@ func segmentsTools() []tool {
 			Annotations:    annRead(),
 		}, "Tries a segment definition without saving anything: how many contacts it matches now, whatever "+
 			"their consent, and up to 10 of them. Use it before create_segment or update_segment to check the "+
-			"rules. count is missing when the contacts cannot be counted in time. "+segmentRulesNote,
+			"rules. count is missing when the contacts cannot be counted in time. "+contactStrangerNote+" "+
+			segmentRulesNote,
 			previewSegment),
 		newTool(ToolInfo{
 			Name:           "list_segment_contacts",
@@ -137,7 +138,8 @@ func segmentsTools() []tool {
 		}, "Lists the members of one segment: each contact's ID, email address and when it became a member. "+
 			"Members match the rules whatever their consent, so not every member gets campaigns. While the "+
 			"segment is building, its members may still follow its previous rules. get_contact returns a "+
-			"contact's other fields. The result holds one page and a next_cursor for the page after it.",
+			"contact's other fields. "+contactStrangerNote+" The result holds one page and a next_cursor for the "+
+			"page after it.",
 			listSegmentContacts),
 		newTool(ToolInfo{
 			Name:           "list_contact_segments",

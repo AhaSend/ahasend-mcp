@@ -2,9 +2,9 @@
 
 A Go module with [MCP](https://modelcontextprotocol.io) tools for AhaSend.
 With these tools, an AI agent can send email, find out why an email failed,
-send contact events, and manage domains, templates, contacts, contact
-fields, lists, campaigns, automations, webhooks, routes, suppressions, SMTP
-credentials and sub-accounts.
+send contact events, read consent records, and manage domains, templates,
+contacts, contact fields, lists, sign-up forms, campaigns, automations,
+webhooks, routes, suppressions, SMTP credentials and sub-accounts.
 
 Each tool calls the AhaSend v2 API through
 [ahasend-go](https://github.com/AhaSend/ahasend-go). The API key's scopes
@@ -48,7 +48,7 @@ return server.Run(ctx, &mcp.StdioTransport{})
 | `Toolsets` | Show only these toolsets. `nil` shows all. |
 | `ReadOnly` | Show only tools that change nothing. |
 | `Stateless` | Set to true if you serve over stateless HTTP. |
-| `MaxRecipientsPerSend` | The most recipients for one send. Default 50. |
+| `MaxRecipientsPerSend` | The most recipients for one send, and the most contacts in one `add_contacts_to_list` call that can send confirmation emails. Default 50. |
 | `ReadInbound` | Let the message tools return email the account received. Off by default. |
 | `Blocked` | If set, every tool call returns this text as an error and does nothing. |
 | `Recorder` | Gets one record per tool call: tool name, success, error kind and time taken. Never the inputs or results. |
@@ -69,7 +69,7 @@ picks scopes.
 | `diagnostics` | `list_messages`, `get_message`, `diagnose_message`, `get_deliverability_stats`, `get_bounce_stats`, `get_delivery_time_stats`, `get_email_stats` |
 | `domains` | `list_domains`, `get_domain`, `add_domain`, `check_domain_dns`, `update_domain`, `delete_domain` |
 | `templates` | `list_templates`, `get_template`, `get_published_template`, `create_template`, `update_template`, `delete_template`, `discard_template_draft`, `publish_template`, `list_template_versions`, `get_template_version`, `restore_template_version`, `list_campaign_templates`, `get_campaign_template`, `create_campaign_template`, `update_campaign_template`, `delete_campaign_template` |
-| `audience` | `list_contacts`, `get_contact`, `create_contact`, `upsert_contacts`, `update_contact`, `delete_contact`, `list_contact_lists`, `list_lists`, `get_list`, `create_list`, `update_list`, `delete_list`, `list_list_contacts`, `add_contacts_to_list`, `upsert_list_contact`, `remove_contact_from_list`, `list_segments`, `get_segment`, `create_segment`, `update_segment`, `delete_segment`, `preview_segment`, `list_segment_contacts`, `list_contact_segments`, `list_contact_fields`, `create_contact_field`, `update_contact_field`, `delete_contact_field` |
+| `audience` | `list_contacts`, `get_contact`, `create_contact`, `upsert_contacts`, `update_contact`, `delete_contact`, `list_contact_lists`, `list_lists`, `get_list`, `create_list`, `update_list`, `delete_list`, `list_list_contacts`, `add_contacts_to_list`, `upsert_list_contact`, `remove_contact_from_list`, `list_segments`, `get_segment`, `create_segment`, `update_segment`, `delete_segment`, `preview_segment`, `list_segment_contacts`, `list_contact_segments`, `list_contact_fields`, `create_contact_field`, `update_contact_field`, `delete_contact_field`, `list_forms`, `get_form`, `create_form`, `update_form`, `publish_form`, `turn_on_form`, `turn_off_form`, `delete_form`, `list_consent_records`, `get_consent_record` |
 | `campaigns` | `list_campaigns`, `get_campaign`, `create_campaign`, `update_campaign`, `delete_campaign`, `duplicate_campaign`, `send_campaign_test`, `send_campaign`, `schedule_campaign`, `unschedule_campaign`, `get_campaign_stats`, `list_campaign_recipients` |
 | `automations` | `list_automations`, `get_automation`, `create_automation`, `update_automation`, `delete_automation`, `publish_automation`, `pause_automation`, `resume_automation`, `stop_automation`, `cancel_automation_runs`, `list_automation_versions`, `get_automation_stats`, `preview_automation`, `simulate_automation`, `list_automation_runs`, `get_automation_run`, `list_contact_automation_runs`, `start_automation_test_run`, `skip_automation_run_wait`, `send_automation_run_event`, `cancel_automation_run`, `send_event`, `list_events`, `list_event_names`, `get_event_name`, `save_event_name`, `delete_event_name` |
 | `management` | `get_account`, `list_webhooks`, `get_webhook`, `create_webhook`, `update_webhook`, `delete_webhook`, `list_routes`, `get_route`, `create_route`, `update_route`, `delete_route`, `list_suppressions`, `add_suppression`, `remove_suppression`, `list_smtp_credentials`, `get_smtp_credential`, `delete_smtp_credential`, `list_sub_accounts`, `get_sub_account`, `create_sub_account`, `update_sub_account`, `get_sub_account_usage` |
@@ -86,13 +86,18 @@ also need `automations:read`. `preview_automation`,
 `list_contact_automation_runs` and `list_events` also need
 `contacts:read`.
 
+The form endpoints have their own scopes, `forms:read`, `forms:write` and
+`forms:delete`. The consent record endpoints, and so `list_consent_records`
+and `get_consent_record`, need only `contacts:read`.
+
 List tools return 20 items by default and at most 100;
 `list_automation_versions` returns 10 versions by default and at most 20.
 Pass the returned cursor to get the next page.
 
 There are no tools to create API keys or SMTP credentials, change account
 settings, billing or team members, remove all suppressions, delete or
-suspend sub-accounts, or send events in batches.
+suspend sub-accounts, send events in batches, upload pictures for forms, or
+delete consent records.
 
 ## Simple Editor designs and AhaML
 
@@ -129,6 +134,43 @@ and `get_automation` return its `problems`: what a publish refuses, each
 with its path in the definition. `publish_automation` and
 `start_automation_test_run` refuse a draft version with any problem, and
 `simulate_automation` a definition with any.
+
+## Sign-up forms
+
+A sign-up form adds the people who sign up to its lists. `create_form` and
+`update_form` change the form's draft only; `publish_form` puts the draft
+online as a public page and in the embed that `get_form` returns. The draft
+goes online at once when nothing that the automated content check reads
+changed since its last pass. Otherwise the check runs first, and
+`publish.status` is `publishing` until it ends. Nothing announces the end:
+the agent tells the user and reads the form again with `get_form` a few
+minutes later. A publish turns a form that is off on when the draft goes
+online; one that fails, can't run its check (`not_run`) or ends `changed`
+leaves it off. `turn_off_form` closes sign-ups, and `turn_on_form` opens
+them again with the published version. A new `page_name`, or a sender on
+another domain, changes the link of the form's page at the next publish,
+and the old link stops working; the embed and HTML code keep working while
+the old domain stays verified in the account.
+
+While a form is live, each sign-up that needs a confirmation email makes
+the account send a real one from the form's sender, whatever the
+connection's sending mode, and it counts as an email of the account's plan.
+So `publish_form` and `turn_on_form` have the open-world annotation.
+
+A form has double opt-in unless it is told otherwise: each person gets a
+confirmation email and joins when they confirm. With `opt_in` `single`, the
+form adds most people at once, without an email; people who unsubscribed,
+are disabled, or are unconfirmed on a list of the form still get one. Single
+opt-in needs a paid plan. A call that turns it on makes the form keep the
+label of the connection's API key as the one that turned it on; a form that
+has it already keeps its earlier one.
+
+A consent record is the proof that a person agreed to get email: the
+address, the lists, the exact consent text, and the times and IP addresses
+of the sign-up and the confirmation. `list_consent_records` and
+`get_consent_record` read them, also those of deleted contacts. They are
+deleted on the consent records page of the dashboard, or on their own after
+their `kept_until`.
 
 ## Safety rules
 
@@ -169,11 +211,31 @@ which can send email, without asking anyone.
 `MaxRecipientsPerSend` recipients (default 50) is refused. Use a campaign
 for bulk email.
 
+**Adds to a double opt-in list send email.** On a list whose `opt_in` is
+`double`, `add_contacts_to_list` and `upsert_list_contact` send each new
+member the confirmation email of the list's form, unless the call names the
+status `confirmed` or `unsubscribed`. `upsert_list_contact` with
+`unconfirmed` also sends it to a member already on the list in another
+status, and turns them back to `unconfirmed`, also one who unsubscribed
+from the list. A new member who unsubscribed from everything gets the email
+too. Each comes back on the list on confirming. `add_contacts_to_list`
+cannot tell new members from members already on the list, so such a call to
+a double list with more than `MaxRecipientsPerSend` contacts is refused.
+Only a call over that limit that can send the email reads the list first; a
+connection that may not read lists takes every list for a double one. A
+connection whose key may send only to the sandbox sends these emails to the
+sandbox.
+
 **Received email is hidden by default.** Anyone can send email to an
 account's inbound addresses, and that email can contain text that tries to
 trick the agent. Unless `ReadInbound` is on, the message tools do not return
 received email. When it is on, received messages are marked
 `untrusted: true`.
+
+**Sign-up data is typed by strangers.** Anyone can send a public form, so
+contacts and consent records that come from forms hold text that strangers
+typed, such as names, field values and `page_url`. Treat it as untrusted
+text, like received email.
 
 ## Errors
 

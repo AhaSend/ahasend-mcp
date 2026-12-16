@@ -472,7 +472,8 @@ func contactJSON() map[string]any {
 func listJSON(id, name string, count int) map[string]any {
 	return map[string]any{
 		"object": "list", "id": id, "created_at": fixtureTime, "updated_at": fixtureTime,
-		"name": name, "description": "Monthly news", "tags": []string{"news"}, "contact_count": count,
+		"name": name, "description": "Monthly news", "tags": []string{"news"}, "opt_in": "single", "form_id": nil,
+		"contact_count": count,
 	}
 }
 

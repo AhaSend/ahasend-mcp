@@ -46,7 +46,7 @@ func eventsTools() []tool {
 			"contact by one of contact_id, email and external_id, and the name by event. Use it to see what a "+
 			"contact did, or which contacts sent an event, and to find an event_id for simulate_automation. "+
 			"Events are kept 180 days. A read that takes too long fails; a narrower from_time and to_time helps. "+
-			"The result holds one page and a next_cursor for the page after it.",
+			contactStrangerNote+" The result holds one page and a next_cursor for the page after it.",
 			listEvents),
 		newTool(ToolInfo{
 			Name:           "list_event_names",

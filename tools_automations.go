@@ -223,7 +223,7 @@ func automationsTools() []tool {
 			"with any problem is refused. Name the contact by contact_id, email or external_id. The run starts "+
 			"from the contact's stored event event_id or, without it, from the trigger at trigger_position with "+
 			"data. The result holds how the run ended, each step it went through with what the step would have "+
-			"done, and the run data at the end. "+automationDefinitionNote,
+			"done, and the run data at the end. "+contactStrangerNote+" "+automationDefinitionNote,
 			simulateAutomation),
 		newTool(ToolInfo{
 			Name:           "list_automation_runs",
@@ -235,7 +235,7 @@ func automationsTools() []tool {
 			"run is one contact's way through the steps. Use it to see which contacts are in the automation, "+
 			"where they are, and how their runs ended. A run is kept 30 days after it ends. Each run holds its "+
 			"status, its step, its times and what started it; get_automation_run adds the steps it went "+
-			"through. The result holds one page and a next_cursor for the page after it.",
+			"through. "+contactStrangerNote+" The result holds one page and a next_cursor for the page after it.",
 			listAutomationRuns),
 		newTool(ToolInfo{
 			Name:           "get_automation_run",
@@ -247,7 +247,7 @@ func automationsTools() []tool {
 			"or ended in, in order, with the exit, the outcome and what the step reports. Use it to see why a run "+
 			"took its path or ended, and which step a test run waits in before skip_automation_run_wait or "+
 			"send_automation_run_event. The visit of an email step has the message_id of the email it sent, "+
-			"which get_message and diagnose_message take.",
+			"which get_message and diagnose_message take. "+contactStrangerNote,
 			getAutomationRun),
 		newTool(ToolInfo{
 			Name:           "list_contact_automation_runs",
@@ -257,8 +257,8 @@ func automationsTools() []tool {
 			Annotations:    annRead(),
 		}, "Lists the runs of one contact, found by ID or email address, in every automation that is not "+
 			"deleted, newest first, test runs among them. Use it to see which automations a contact is in or "+
-			"went through. A run is kept 30 days after it ends. The result holds one page and a next_cursor for "+
-			"the page after it.",
+			"went through. A run is kept 30 days after it ends. "+contactStrangerNote+" The result holds one page "+
+			"and a next_cursor for the page after it.",
 			listContactAutomationRuns),
 		newTool(ToolInfo{
 			Name:           "start_automation_test_run",
