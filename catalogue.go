@@ -74,6 +74,7 @@ func allTools() []tool {
 	tools = append(tools, audienceTools()...)
 	tools = append(tools, segmentsTools()...)
 	tools = append(tools, contactFieldsTools()...)
+	tools = append(tools, formsTools()...)
 	tools = append(tools, campaignsTools()...)
 	tools = append(tools, automationsTools()...)
 	tools = append(tools, eventsTools()...)

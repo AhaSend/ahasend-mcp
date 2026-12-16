@@ -163,8 +163,8 @@ func campaignsTools() []tool {
 			Annotations:    annRead(),
 		}, "Lists a campaign's recipients in one status or with one bounce classification, as keys of "+
 			"get_campaign_stats' report name them, with their bounce details. Give exactly one of status and "+
-			"bounce_classification. Use it to see which recipients bounced or failed. The result holds one page and a "+
-			"next_cursor for the page after it.",
+			"bounce_classification. Use it to see which recipients bounced or failed. "+contactStrangerNote+" The "+
+			"result holds one page and a next_cursor for the page after it.",
 			listCampaignRecipients),
 	}
 }

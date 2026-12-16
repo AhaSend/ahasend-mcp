@@ -186,7 +186,8 @@ func TestMarketingNoteOnlyForABareNotFound(t *testing.T) {
 			text := requireToolError(t, callTool(t, cs, "get_campaign", map[string]any{"campaign_id": testCampaignID}))
 			if tt.wantNote {
 				assert.Equal(t, "Not found in this AhaSend account. Contacts, contact fields, lists, segments, "+
-					"campaigns and campaign templates exist only on accounts with marketing turned on.", text)
+					"sign-up forms, consent records, campaigns and campaign templates exist only on accounts with "+
+					"marketing turned on.", text)
 				return
 			}
 			assert.Equal(t, "Not found in this AhaSend account: campaign not found.", text)
@@ -197,13 +198,14 @@ func TestMarketingNoteOnlyForABareNotFound(t *testing.T) {
 func TestNotFoundNotes(t *testing.T) {
 	const (
 		automationsNote = "Automations and events exist only on accounts where AhaSend has turned them on."
-		marketingNote   = "Contacts, contact fields, lists, segments, campaigns and campaign templates exist only " +
-			"on accounts with marketing turned on."
+		marketingNote   = "Contacts, contact fields, lists, segments, sign-up forms, consent records, campaigns and " +
+			"campaign templates exist only on accounts with marketing turned on."
 	)
 	f := newFakeAPI(t)
 	f.handle("GET "+apiPath("/automations/"+testAutomationID), http.StatusNotFound, map[string]any{"message": "Not Found"})
 	f.handle("POST "+apiPath("/automations/preview"), http.StatusNotFound, map[string]any{"message": ""})
 	f.handle("GET "+apiPath("/contacts"), http.StatusNotFound, map[string]any{"message": "Not Found"})
+	f.handle("GET "+apiPath("/forms"), http.StatusNotFound, map[string]any{"message": "Not Found"})
 	cs := connect(t, testOptions(t, f))
 
 	tests := []struct {
@@ -214,6 +216,7 @@ func TestNotFoundNotes(t *testing.T) {
 		{"get_automation", map[string]any{"automation_id": testAutomationID}, automationsNote},
 		{"preview_automation", map[string]any{"type": "marketing", "definition": map[string]any{}}, automationsNote},
 		{"list_contacts", map[string]any{}, marketingNote},
+		{"list_forms", map[string]any{}, marketingNote},
 	}
 	for _, tt := range tests {
 		t.Run(tt.tool, func(t *testing.T) {

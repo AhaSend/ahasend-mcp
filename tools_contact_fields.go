@@ -56,7 +56,7 @@ func contactFieldsTools() []tool {
 			Annotations:    annDestructive(),
 		}, "Deletes a contact field. Its values leave every contact in the background, and its key cannot be "+
 			"used for a new field until then; an email that prints the field prints nothing. A field that a "+
-			"segment or an automation uses cannot be deleted, and the refusal names them. Use it only when the "+
+			"segment, an automation or a sign-up form uses cannot be deleted, and the refusal names them. Use it only when the "+
 			"user asks to remove the field. The result is AhaSend's confirmation.",
 			deleteContactField),
 	}

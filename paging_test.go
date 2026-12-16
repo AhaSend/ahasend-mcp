@@ -33,6 +33,8 @@ var listTools = map[string]listToolCase{
 	"list_segments":                {path: "/segments"},
 	"list_segment_contacts":        {path: "/segments/" + testSegmentID + "/contacts", args: map[string]any{"segment_id": testSegmentID}},
 	"list_contact_segments":        {path: "/contacts/ann@example.org/segments", args: map[string]any{"contact": "ann@example.org"}},
+	"list_forms":                   {path: "/forms"},
+	"list_consent_records":         {path: "/consent-records"},
 	"list_campaigns":               {path: "/campaigns"},
 	"list_campaign_recipients":     {path: "/campaigns/" + testCampaignID + "/recipients", args: map[string]any{"campaign_id": testCampaignID, "status": "Delivered"}},
 	"list_automations":             {path: "/automations"},

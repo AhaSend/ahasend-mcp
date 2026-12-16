@@ -234,9 +234,9 @@ func notFoundNote(info ToolInfo) string {
 	switch {
 	case hasScopePrefix(info, "automations:", "events:"):
 		return "Automations and events exist only on accounts where AhaSend has turned them on."
-	case hasScopePrefix(info, "contacts:", "contact-fields:", "lists:", "segments:", "campaigns:"):
-		return "Contacts, contact fields, lists, segments, campaigns and campaign templates exist only on " +
-			"accounts with marketing turned on."
+	case hasScopePrefix(info, "contacts:", "contact-fields:", "lists:", "segments:", "forms:", "campaigns:"):
+		return "Contacts, contact fields, lists, segments, sign-up forms, consent records, campaigns and campaign " +
+			"templates exist only on accounts with marketing turned on."
 	}
 	return ""
 }
