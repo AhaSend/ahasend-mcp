@@ -380,6 +380,7 @@ The `dir` of a block is `ltr`, `rtl` or `auto`, and its default is the `dir` of 
 | `containerBackgroundColor` | The background color of the email's content. | a color | `#ffffff` |
 | `containerMaxWidth` | The largest width of the email's content, in pixels. | a number from -999,999 to 999,999 | `600` |
 | `containerMinWidth` | The smallest width of the email's content, in pixels. | a number from -999,999 to 999,999 | `300` |
+| `containerAlign` | Where the email's content sits across the width of the window. | `left`, `center` or `right` | `center` |
 | `containerBorderRadius` | The corner radius of the email's content, in pixels. | a number from -999,999 to 999,999 | `6` |
 | `containerBorderWidth` | The border width of the email's content, in pixels. | a number from -999,999 to 999,999 | `0` |
 | `containerBorderColor` | The border color of the email's content. | a color | `#eaeaea` |
