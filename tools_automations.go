@@ -942,7 +942,7 @@ type automationMessageCounts struct {
 	BouncedCount      int64 `json:"bounced_count" jsonschema:"Emails of the step that bounced; a bounce after a delivery moves that delivery here."`
 	SuppressedCount   int64 `json:"suppressed_count" jsonschema:"Emails of the step not sent because the recipient was suppressed."`
 	ComplainedCount   int64 `json:"complained_count" jsonschema:"Spam complaints about the emails of the step."`
-	UnsubscribedCount int64 `json:"unsubscribed_count" jsonschema:"Recipients who unsubscribed through the unsubscribe link of an email of the step or their mail program's unsubscribe button. A recipient counts once for each email."`
+	UnsubscribedCount int64 `json:"unsubscribed_count" jsonschema:"Recipients who unsubscribed through the unsubscribe link of an email of the step or their mail program's unsubscribe button. A recipient counts once for each email, unless they subscribe again and unsubscribe again."`
 	OpenedCount       int64 `json:"opened_count" jsonschema:"Opens of the emails of the step. It counts events, so one email can add more than one, and it is not fully accurate: AhaSend makes a reasonable effort to filter out bots and scanners."`
 	ClickedCount      int64 `json:"clicked_count" jsonschema:"Clicks in the emails of the step. It counts events, so one email can add more than one, and it is not fully accurate: AhaSend makes a reasonable effort to filter out bots and scanners."`
 }

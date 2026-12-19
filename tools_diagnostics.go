@@ -101,10 +101,11 @@ const emailStatsDescription = "Returns email counts for any period of the accoun
 	"the same messages; delivered_count the messages delivered; bounced_count the messages bounced; " +
 	"suppressed_count the messages not sent because the recipient was suppressed; complained_count the spam " +
 	"complaints; unsubscribed_count the recipients who unsubscribed through the unsubscribe link of an email " +
-	"or their mail program's unsubscribe button, once for each email; deferred_count the temporary delivery " +
+	"or their mail program's unsubscribe button, once for each email unless they subscribe again and " +
+	"unsubscribe again; deferred_count the temporary delivery " +
 	"failures; opened_count the opens; clicked_count the clicks. deferred_count, opened_count and " +
 	"clicked_count count events, and one message can add more than one; the other counters count a message " +
-	"at most once. So the numbers differ from those of " +
+	"at most once, except unsubscribed_count. So the numbers differ from those of " +
 	"get_deliverability_stats. Opens and clicks are not fully accurate; AhaSend makes a reasonable effort to " +
 	"filter out bots and scanners. " +
 	"With breakdown=domain, a page holds up to limit domains, each with its periods that have counts; a " +
