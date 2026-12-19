@@ -3,7 +3,7 @@ module github.com/AhaSend/ahasend-mcp
 go 1.25.0
 
 require (
-	github.com/AhaSend/ahasend-go v0.9.1-0.20261216101147-05249757a219
+	github.com/AhaSend/ahasend-go v0.9.1-0.20261219100237-810fc4e742e1
 	github.com/google/uuid v1.6.0
 	github.com/modelcontextprotocol/go-sdk v1.8.0
 	github.com/stretchr/testify v1.11.1
@@ -22,5 +22,3 @@ require (
 	golang.org/x/time v0.15.0 // indirect
 	gopkg.in/yaml.v3 v3.0.1 // indirect
 )
-
-replace github.com/AhaSend/ahasend-go => /home/farhadh/Code/AhaSend/sdks/ahasend-go-worktrees/automation-numbers
