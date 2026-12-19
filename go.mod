@@ -22,3 +22,5 @@ require (
 	golang.org/x/time v0.15.0 // indirect
 	gopkg.in/yaml.v3 v3.0.1 // indirect
 )
+
+replace github.com/AhaSend/ahasend-go => /home/farhadh/Code/AhaSend/sdks/ahasend-go-worktrees/automation-numbers

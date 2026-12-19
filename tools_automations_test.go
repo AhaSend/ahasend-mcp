@@ -281,12 +281,16 @@ func TestAutomationTools(t *testing.T) {
 				map[string]any{
 					"step_id": "thanks", "step_type": "send_email", "entered": 120, "in_step": 4,
 					"exits": []any{
-						map[string]any{"exit": "default", "outcome": "done", "count": 110},
-						map[string]any{"exit": nil, "outcome": "exited", "count": 6},
+						map[string]any{"exit": "default", "outcome": "done", "cause": nil, "event": nil, "count": 110},
+						map[string]any{
+							"exit": nil, "outcome": "exited", "cause": "exit_rule", "event": "order.cancelled", "count": 4,
+						},
+						map[string]any{"exit": nil, "outcome": "exited", "cause": "unsubscribed", "event": nil, "count": 1},
+						map[string]any{"exit": nil, "outcome": "exited", "cause": nil, "event": nil, "count": 1},
 					},
 					"messages": map[string]any{
 						"reception_count": 116, "delivered_count": 112, "bounced_count": 2, "suppressed_count": 1,
-						"complained_count": 1, "opened_count": 80, "clicked_count": 30,
+						"complained_count": 1, "unsubscribed_count": 3, "opened_count": 80, "clicked_count": 30,
 					},
 				},
 				map[string]any{
@@ -300,12 +304,21 @@ func TestAutomationTools(t *testing.T) {
 				assert.Equal(t, testAutomationID, out["automation_id"])
 				assert.Equal(t, map[string]any{
 					"reception_count": float64(116), "delivered_count": float64(112), "bounced_count": float64(2),
-					"suppressed_count": float64(1), "complained_count": float64(1), "opened_count": float64(80),
-					"clicked_count": float64(30),
+					"suppressed_count": float64(1), "complained_count": float64(1), "unsubscribed_count": float64(3),
+					"opened_count": float64(80), "clicked_count": float64(30),
 				}, field(t, out, "steps.0.messages"))
 				assert.Equal(t, float64(120), field(t, out, "steps.0.entered"))
 				assert.Equal(t, "default", field(t, out, "steps.0.exits.0.exit"))
 				assert.NotContains(t, field(t, out, "steps.0.exits.1"), "exit", "runs that ended in the step")
+				assert.Equal(t, map[string]any{
+					"outcome": "exited", "cause": "exit_rule", "event": "order.cancelled", "count": float64(4),
+				}, field(t, out, "steps.0.exits.1"))
+				assert.Equal(t, map[string]any{"outcome": "exited", "cause": "unsubscribed", "count": float64(1)},
+					field(t, out, "steps.0.exits.2"), "a cause without an event")
+				assert.Equal(t, map[string]any{"outcome": "exited", "count": float64(1)}, field(t, out, "steps.0.exits.3"),
+					"visits from before AhaSend recorded causes have none")
+				assert.Equal(t, map[string]any{"exit": "default", "outcome": "done", "count": float64(110)},
+					field(t, out, "steps.0.exits.0"), "an outcome but exited has no cause")
 				assert.Equal(t, map[string]any{"step_id": "old"}, field(t, out, "steps.1"),
 					"a number not read in time is missing, not 0")
 				assert.Equal(t, []any{}, field(t, out, "steps.2.exits"), "exits that were read and are none stay []")
@@ -354,11 +367,12 @@ func TestAutomationTools(t *testing.T) {
 				"steps": []any{
 					map[string]any{
 						"step_id": "thanks", "step_type": "send_email", "entered_at": fixtureTime, "left_at": fixtureTime,
-						"exit": "default", "outcome": "done", "detail": map[string]any{"subject": "Thanks"},
+						"exit": "default", "outcome": "done", "cause": nil, "event": nil,
+						"detail": map[string]any{"subject": "Thanks"},
 					},
 					map[string]any{
 						"step_id": "leave", "step_type": "exit", "entered_at": fixtureTime, "left_at": fixtureTime,
-						"exit": nil, "outcome": "exited", "detail": nil,
+						"exit": nil, "outcome": "exited", "cause": "exit_step", "event": nil, "detail": nil,
 					},
 				},
 				"data": map[string]any{"trigger": map[string]any{"event": "order.paid"}},
@@ -369,6 +383,11 @@ func TestAutomationTools(t *testing.T) {
 				assert.Equal(t, "Thanks", field(t, out, "steps.0.detail.subject"))
 				assert.NotContains(t, field(t, out, "steps.1"), "detail", "a null detail is missing")
 				assert.NotContains(t, field(t, out, "steps.1"), "exit")
+				assert.Equal(t, "exit_step", field(t, out, "steps.1.cause"))
+				assert.NotContains(t, field(t, out, "steps.1"), "event", "a cause without an event")
+				for _, missing := range []string{"cause", "event"} {
+					assert.NotContains(t, field(t, out, "steps.0"), missing, "an outcome but exited has no cause")
+				}
 				assert.Equal(t, "order.paid", field(t, out, "data.trigger.event"))
 			},
 		},
@@ -961,12 +980,13 @@ func TestRunTools(t *testing.T) {
 	runDetail["visits"] = []any{
 		map[string]any{
 			"step_id": "thanks", "step_type": "send_email", "seq": 0, "entered_at": fixtureTime, "left_at": fixtureTime,
-			"clock_at": fixtureTime, "exit": "default", "outcome": "done", "detail": map[string]any{"sandbox": true},
-			"message_id": outboundMessageID,
+			"clock_at": fixtureTime, "exit": "default", "outcome": "done", "cause": nil, "event": nil,
+			"detail": map[string]any{"sandbox": true}, "message_id": outboundMessageID,
 		},
 		map[string]any{
 			"step_id": "wait", "step_type": "delay", "seq": 1, "entered_at": fixtureTime, "left_at": fixtureTime,
-			"clock_at": nil, "exit": nil, "outcome": "exited", "detail": nil, "message_id": nil,
+			"clock_at": nil, "exit": nil, "outcome": "exited", "cause": "exit_rule", "event": "order.cancelled",
+			"detail": nil, "message_id": nil,
 		},
 	}
 
@@ -1003,6 +1023,11 @@ func TestRunTools(t *testing.T) {
 				assert.Equal(t, "default", field(t, out, "visits.0.exit"))
 				for _, missing := range []string{"detail", "message_id", "exit", "clock_at"} {
 					assert.NotContains(t, field(t, out, "visits.1"), missing)
+				}
+				assert.Equal(t, "exit_rule", field(t, out, "visits.1.cause"))
+				assert.Equal(t, "order.cancelled", field(t, out, "visits.1.event"))
+				for _, missing := range []string{"cause", "event"} {
+					assert.NotContains(t, field(t, out, "visits.0"), missing, "an outcome but exited has no cause")
 				}
 			},
 		},

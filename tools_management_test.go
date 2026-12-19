@@ -501,6 +501,24 @@ func TestWebhookSchemasHaveTheSendingTypeSetting(t *testing.T) {
 	assert.Contains(t, out.Required, "on_dns_error")
 }
 
+func TestWebhookEventSettingsNameTheEmailsThatSendThem(t *testing.T) {
+	cs := connect(t, testOptions(t, newFakeAPI(t)))
+	in, out := inputProperties(t, cs), outputProperties(t, cs)
+	schemas := map[string]map[string]string{
+		"create_webhook": in["create_webhook"], "update_webhook": in["update_webhook"], "get_webhook": out["get_webhook"],
+	}
+	want := map[string]string{
+		"on_unsubscribed":       "of a transactional, campaign or automation email.",
+		"on_complained":         "reported a transactional, campaign or automation email as spam.",
+		"on_contact_complained": "reported a campaign or automation email as spam.",
+	}
+	for tool, props := range schemas {
+		for setting, emails := range want {
+			assert.Contains(t, props[setting], emails, "%s.%s", tool, setting)
+		}
+	}
+}
+
 // webhookEventSettings are every event setting of create_webhook, which are
 // also the event filters of list_webhooks.
 var webhookEventSettings = []string{

@@ -307,8 +307,8 @@ type webhookEvents struct {
 	OnSuppressionCreated     bool `json:"on_suppression_created" jsonschema:"suppression.created: a recipient was suppressed, such as after a bounce, a spam report, a transactional unsubscribe or an API call."`
 	OnDNSError               bool `json:"on_dns_error" jsonschema:"A DNS problem was found on a sending domain."`
 	OnSendingTypeChanged     bool `json:"on_sending_type_changed" jsonschema:"The sending type of a domain changed between transactional and marketing."`
-	OnUnsubscribed           bool `json:"on_unsubscribed" jsonschema:"message.unsubscribed: a recipient unsubscribed through a campaign email's link or one-click unsubscribe."`
-	OnComplained             bool `json:"on_complained" jsonschema:"message.complained: a mailbox provider reported a campaign email as spam."`
+	OnUnsubscribed           bool `json:"on_unsubscribed" jsonschema:"message.unsubscribed: a recipient unsubscribed through the link or one-click unsubscribe of a transactional, campaign or automation email."`
+	OnComplained             bool `json:"on_complained" jsonschema:"message.complained: a mailbox provider reported a transactional, campaign or automation email as spam."`
 	OnSuppressionDeleted     bool `json:"on_suppression_deleted" jsonschema:"suppression.deleted: a suppression was deleted through the API or the dashboard, or by AhaSend; deleting all suppressions at once and the removal of expired ones send none."`
 	OnContactCreated         bool `json:"on_contact_created" jsonschema:"contact.created: a contact was created through the API or the dashboard; CSV imports send no contact events. Contact events need the contacts:read scope."`
 	OnContactUpdated         bool `json:"on_contact_updated" jsonschema:"contact.updated: a contact's email, name, status or attributes changed. Needs contacts:read."`
@@ -317,7 +317,7 @@ type webhookEvents struct {
 	OnContactRemovedFromList bool `json:"on_contact_removed_from_list" jsonschema:"contact.removed_from_list: a contact was removed from a list. Needs contacts:read and lists:read."`
 	OnContactSubscribed      bool `json:"on_contact_subscribed" jsonschema:"contact.subscribed: a list membership became confirmed, or the contact's unsubscribe from all lists was cleared. Needs contacts:read and lists:read."`
 	OnContactUnsubscribed    bool `json:"on_contact_unsubscribed" jsonschema:"contact.unsubscribed: a list membership became unsubscribed, or the contact unsubscribed from all lists. Needs contacts:read and lists:read."`
-	OnContactComplained      bool `json:"on_contact_complained" jsonschema:"contact.complained: a contact reported a campaign email as spam. Needs contacts:read and lists:read."`
+	OnContactComplained      bool `json:"on_contact_complained" jsonschema:"contact.complained: a contact reported a campaign or automation email as spam. Needs contacts:read and lists:read."`
 }
 
 // webhookEventChanges are event changes; a missing event keeps its setting.
@@ -333,8 +333,8 @@ type webhookEventChanges struct {
 	OnSuppressionCreated     *bool `json:"on_suppression_created,omitempty" jsonschema:"suppression.created: a recipient was suppressed, such as after a bounce, a spam report, a transactional unsubscribe or an API call."`
 	OnDNSError               *bool `json:"on_dns_error,omitempty" jsonschema:"A DNS problem was found on a sending domain."`
 	OnSendingTypeChanged     *bool `json:"on_sending_type_changed,omitempty" jsonschema:"The sending type of a domain changed between transactional and marketing."`
-	OnUnsubscribed           *bool `json:"on_unsubscribed,omitempty" jsonschema:"message.unsubscribed: a recipient unsubscribed through a campaign email's link or one-click unsubscribe."`
-	OnComplained             *bool `json:"on_complained,omitempty" jsonschema:"message.complained: a mailbox provider reported a campaign email as spam."`
+	OnUnsubscribed           *bool `json:"on_unsubscribed,omitempty" jsonschema:"message.unsubscribed: a recipient unsubscribed through the link or one-click unsubscribe of a transactional, campaign or automation email."`
+	OnComplained             *bool `json:"on_complained,omitempty" jsonschema:"message.complained: a mailbox provider reported a transactional, campaign or automation email as spam."`
 	OnSuppressionDeleted     *bool `json:"on_suppression_deleted,omitempty" jsonschema:"suppression.deleted: a suppression was deleted through the API or the dashboard, or by AhaSend; deleting all suppressions at once and the removal of expired ones send none."`
 	OnContactCreated         *bool `json:"on_contact_created,omitempty" jsonschema:"contact.created: a contact was created through the API or the dashboard; CSV imports send no contact events. Contact events need the contacts:read scope."`
 	OnContactUpdated         *bool `json:"on_contact_updated,omitempty" jsonschema:"contact.updated: a contact's email, name, status or attributes changed. Needs contacts:read."`
@@ -343,7 +343,7 @@ type webhookEventChanges struct {
 	OnContactRemovedFromList *bool `json:"on_contact_removed_from_list,omitempty" jsonschema:"contact.removed_from_list: a contact was removed from a list. Needs contacts:read and lists:read."`
 	OnContactSubscribed      *bool `json:"on_contact_subscribed,omitempty" jsonschema:"contact.subscribed: a list membership became confirmed, or the contact's unsubscribe from all lists was cleared. Needs contacts:read and lists:read."`
 	OnContactUnsubscribed    *bool `json:"on_contact_unsubscribed,omitempty" jsonschema:"contact.unsubscribed: a list membership became unsubscribed, or the contact unsubscribed from all lists. Needs contacts:read and lists:read."`
-	OnContactComplained      *bool `json:"on_contact_complained,omitempty" jsonschema:"contact.complained: a contact reported a campaign email as spam. Needs contacts:read and lists:read."`
+	OnContactComplained      *bool `json:"on_contact_complained,omitempty" jsonschema:"contact.complained: a contact reported a campaign or automation email as spam. Needs contacts:read and lists:read."`
 }
 
 type webhookOutput struct {

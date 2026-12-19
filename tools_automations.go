@@ -195,10 +195,11 @@ func automationsTools() []tool {
 			RequiredScopes: []string{"automations:read"},
 			Annotations:    annRead(),
 		}, "Returns the numbers of each step of an automation, over all its runs but test runs: the visits by "+
-			"exit and outcome (exits), the runs in the step now (in_step), the runs that entered it (entered), "+
-			"and the email counts of a send_email step (messages). With from_time or to_time, each number but "+
-			"in_step counts what happened in that window. A number that AhaSend did not read in time is missing; "+
-			"call again later. Use it to see how runs move through an automation and how its emails do.",
+			"exit, outcome and cause (exits), where the cause says why runs ended, such as an unsubscribe, an exit "+
+			"rule or a cancel; the runs in the step now (in_step); the runs that entered it (entered); and the email "+
+			"counts of a send_email step (messages), unsubscribes among them. With from_time or to_time, each "+
+			"number but in_step counts what happened in that window. A number that AhaSend did not read in time is "+
+			"missing; call again later. Use it to see how runs move through an automation and how its emails do.",
 			getAutomationStats),
 		newTool(ToolInfo{
 			Name:           "preview_automation",
@@ -913,22 +914,37 @@ type automationStatsInput struct {
 	ToTime       *time.Time `json:"to_time,omitempty" jsonschema:"RFC 3339 end of the window, included, after from_time. Without it the window has no end."`
 }
 
-// automationExitCount is the visits of a step with one exit and outcome.
+// exitCause is why a visit with the outcome exited ended its run.
+type exitCause struct {
+	Cause string `json:"cause,omitempty" jsonschema:"Why the run ended, for the outcome exited: unsubscribed, complained or removed_from_list, the built-in exits of a marketing automation when the contact unsubscribed, reported an email as spam or left the run's list; exit_rule, an exit rule of an event or a segment, whose event name is in event; exit_step, an exit step; not_sent, an email that the contact could not get, on a step whose next names no step for not_sent; cancelled, a cancel of the run, or a test run that stayed in one step for 7 days. Missing for every other outcome, and for the visits from before AhaSend recorded causes."`
+	Event string `json:"event,omitempty" jsonschema:"The event name of the cause exit_rule, such as order.cancelled or segment.exited; missing for every other cause."`
+}
+
+// exitCauseFrom reads the cause and the event of a visit or an exit count of
+// the API, which are nil for no cause.
+func exitCauseFrom(cause, event *string) exitCause {
+	return exitCause{Cause: deref(cause), Event: deref(event)}
+}
+
+// automationExitCount is the visits of a step with one exit, outcome and
+// cause.
 type automationExitCount struct {
 	Exit    string `json:"exit,omitempty" jsonschema:"The exit that the runs left by, such as default or timeout; missing for the runs that ended in the step."`
 	Outcome string `json:"outcome" jsonschema:"done, skipped (left by the exit with nothing done), failed or exited."`
-	Count   int    `json:"count" jsonschema:"The visits with this exit and outcome."`
+	exitCause
+	Count int `json:"count" jsonschema:"The visits with this exit, outcome and cause."`
 }
 
 // automationMessageCounts is the email counts of a send_email step.
 type automationMessageCounts struct {
-	ReceptionCount  int64 `json:"reception_count" jsonschema:"Emails of the step that AhaSend accepted."`
-	DeliveredCount  int64 `json:"delivered_count" jsonschema:"Emails of the step that were delivered."`
-	BouncedCount    int64 `json:"bounced_count" jsonschema:"Emails of the step that bounced; a bounce after a delivery moves that delivery here."`
-	SuppressedCount int64 `json:"suppressed_count" jsonschema:"Emails of the step not sent because the recipient was suppressed."`
-	ComplainedCount int64 `json:"complained_count" jsonschema:"Spam complaints about the emails of the step."`
-	OpenedCount     int64 `json:"opened_count" jsonschema:"Opens of the emails of the step. It counts events, so one email can add more than one, and it is not fully accurate: AhaSend makes a reasonable effort to filter out bots and scanners."`
-	ClickedCount    int64 `json:"clicked_count" jsonschema:"Clicks in the emails of the step. It counts events, so one email can add more than one, and it is not fully accurate: AhaSend makes a reasonable effort to filter out bots and scanners."`
+	ReceptionCount    int64 `json:"reception_count" jsonschema:"Emails of the step that AhaSend accepted."`
+	DeliveredCount    int64 `json:"delivered_count" jsonschema:"Emails of the step that were delivered."`
+	BouncedCount      int64 `json:"bounced_count" jsonschema:"Emails of the step that bounced; a bounce after a delivery moves that delivery here."`
+	SuppressedCount   int64 `json:"suppressed_count" jsonschema:"Emails of the step not sent because the recipient was suppressed."`
+	ComplainedCount   int64 `json:"complained_count" jsonschema:"Spam complaints about the emails of the step."`
+	UnsubscribedCount int64 `json:"unsubscribed_count" jsonschema:"Recipients who unsubscribed through the unsubscribe link of an email of the step or their mail program's unsubscribe button. A recipient counts once for each email."`
+	OpenedCount       int64 `json:"opened_count" jsonschema:"Opens of the emails of the step. It counts events, so one email can add more than one, and it is not fully accurate: AhaSend makes a reasonable effort to filter out bots and scanners."`
+	ClickedCount      int64 `json:"clicked_count" jsonschema:"Clicks in the emails of the step. It counts events, so one email can add more than one, and it is not fully accurate: AhaSend makes a reasonable effort to filter out bots and scanners."`
 }
 
 // automationStepStats is the numbers of one step.
@@ -937,7 +953,7 @@ type automationStepStats struct {
 	StepType string                   `json:"step_type,omitempty" jsonschema:"The step's type, such as send_email; missing for a step that only runs of other versions name."`
 	Entered  *int                     `json:"entered,omitempty" jsonschema:"Runs that entered the step. Missing when AhaSend did not read it in time."`
 	InStep   *int                     `json:"in_step,omitempty" jsonschema:"Live runs in the step now, active or paused; no window bounds it. Missing when AhaSend did not read it in time."`
-	Exits    *[]automationExitCount   `json:"exits,omitempty" jsonschema:"The visits of the step by exit and outcome. Missing when AhaSend did not read them in time."`
+	Exits    *[]automationExitCount   `json:"exits,omitempty" jsonschema:"The visits of the step by exit, outcome and cause. Missing when AhaSend did not read them in time."`
 	Messages *automationMessageCounts `json:"messages,omitempty" jsonschema:"The email counts of a send_email step, of the emails of runs that are not test runs. Missing for a step that sends no email, and when AhaSend did not read them in time."`
 }
 
@@ -964,19 +980,22 @@ func getAutomationStats(ctx context.Context, env *toolEnv, in automationStatsInp
 		if s.Exits != nil {
 			exits := []automationExitCount{}
 			for _, e := range s.Exits {
-				exits = append(exits, automationExitCount{Exit: deref(e.Exit), Outcome: e.Outcome, Count: e.Count})
+				exits = append(exits, automationExitCount{
+					Exit: deref(e.Exit), Outcome: e.Outcome, exitCause: exitCauseFrom(e.Cause, e.Event), Count: e.Count,
+				})
 			}
 			step.Exits = &exits
 		}
 		if m := s.Messages; m != nil {
 			step.Messages = &automationMessageCounts{
-				ReceptionCount:  m.ReceptionCount,
-				DeliveredCount:  m.DeliveredCount,
-				BouncedCount:    m.BouncedCount,
-				SuppressedCount: m.SuppressedCount,
-				ComplainedCount: m.ComplainedCount,
-				OpenedCount:     m.OpenedCount,
-				ClickedCount:    m.ClickedCount,
+				ReceptionCount:    m.ReceptionCount,
+				DeliveredCount:    m.DeliveredCount,
+				BouncedCount:      m.BouncedCount,
+				SuppressedCount:   m.SuppressedCount,
+				ComplainedCount:   m.ComplainedCount,
+				UnsubscribedCount: m.UnsubscribedCount,
+				OpenedCount:       m.OpenedCount,
+				ClickedCount:      m.ClickedCount,
 			}
 		}
 		out.Steps = append(out.Steps, step)
@@ -1059,6 +1078,8 @@ type automationSimulatedStep struct {
 	LeftAt    time.Time      `json:"left_at" jsonschema:"When the run left the step, or ended in it."`
 	Exit      string         `json:"exit,omitempty" jsonschema:"The exit that the run left by; missing when the run ended in the step."`
 	Outcome   string         `json:"outcome" jsonschema:"done, skipped (left by the exit with nothing done), failed or exited."`
+	Cause     string         `json:"cause,omitempty" jsonschema:"Why the run would end, for the outcome exited, such as exit_step for an exit step, or not_sent for an email that the contact could not get, on a step whose next names no step for not_sent. The causes are those of the visits of get_automation_run. Missing for every other outcome."`
+	Event     string         `json:"event,omitempty" jsonschema:"The event name of the cause exit_rule, such as order.cancelled or segment.exited; missing for every other cause."`
 	Detail    map[string]any `json:"detail,omitempty" jsonschema:"What the step would have done, such as the email it would have sent; missing when it reports nothing."`
 }
 
@@ -1114,6 +1135,8 @@ func simulateAutomation(ctx context.Context, env *toolEnv, in simulateAutomation
 			LeftAt:    s.LeftAt,
 			Exit:      deref(s.Exit),
 			Outcome:   s.Outcome,
+			Cause:     deref(s.Cause),
+			Event:     deref(s.Event),
 			Detail:    s.Detail,
 		})
 	}
@@ -1240,14 +1263,15 @@ func (in automationRunInput) ids() (automationID, runID uuid.UUID, err error) {
 
 // automationStepVisit is a run's visit of one step.
 type automationStepVisit struct {
-	StepID    string         `json:"step_id" jsonschema:"Step ID."`
-	StepType  string         `json:"step_type" jsonschema:"The step's type, such as send_email."`
-	Seq       int            `json:"seq" jsonschema:"The run's step counter at the visit; it grows by one each time the run leaves a step."`
-	EnteredAt time.Time      `json:"entered_at" jsonschema:"When the run reached the step."`
-	LeftAt    time.Time      `json:"left_at" jsonschema:"When the run left the step, or ended in it."`
-	ClockAt   *time.Time     `json:"clock_at,omitempty" jsonschema:"The time on a test run's clock when the run left the step, or ended in it; missing for a run that is not a test run."`
-	Exit      string         `json:"exit,omitempty" jsonschema:"The exit that the run left by, such as default or timeout; missing when the run ended in the step."`
-	Outcome   string         `json:"outcome" jsonschema:"done, skipped (left by the exit with nothing done; detail says why), failed or exited."`
+	StepID    string     `json:"step_id" jsonschema:"Step ID."`
+	StepType  string     `json:"step_type" jsonschema:"The step's type, such as send_email."`
+	Seq       int        `json:"seq" jsonschema:"The run's step counter at the visit; it grows by one each time the run leaves a step."`
+	EnteredAt time.Time  `json:"entered_at" jsonschema:"When the run reached the step."`
+	LeftAt    time.Time  `json:"left_at" jsonschema:"When the run left the step, or ended in it."`
+	ClockAt   *time.Time `json:"clock_at,omitempty" jsonschema:"The time on a test run's clock when the run left the step, or ended in it; missing for a run that is not a test run."`
+	Exit      string     `json:"exit,omitempty" jsonschema:"The exit that the run left by, such as default or timeout; missing when the run ended in the step."`
+	Outcome   string     `json:"outcome" jsonschema:"done, skipped (left by the exit with nothing done; detail says why), failed or exited."`
+	exitCause
 	Detail    map[string]any `json:"detail,omitempty" jsonschema:"What the step reports of the visit, such as why an email was not sent; missing when it reports nothing."`
 	MessageID string         `json:"message_id,omitempty" jsonschema:"The ID of the email that an email step sent, which get_message and diagnose_message take; missing for every other visit."`
 }
@@ -1278,6 +1302,7 @@ func getAutomationRun(ctx context.Context, env *toolEnv, in automationRunInput) 
 			ClockAt:   v.ClockAt,
 			Exit:      deref(v.Exit),
 			Outcome:   v.Outcome,
+			exitCause: exitCauseFrom(v.Cause, v.Event),
 			Detail:    v.Detail,
 		}
 		if v.MessageID != nil {
