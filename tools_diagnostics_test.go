@@ -264,7 +264,8 @@ func emailStatsRows(n int, domain any) []map[string]any {
 		rows = append(rows, map[string]any{
 			"from_timestamp": from.Format(time.RFC3339), "to_timestamp": from.Add(time.Hour).Format(time.RFC3339),
 			"sender_domain": domain, "reception_count": 10, "delivered_count": 9, "bounced_count": 1,
-			"suppressed_count": 0, "complained_count": 0, "deferred_count": 2, "opened_count": 4, "clicked_count": 1,
+			"suppressed_count": 0, "complained_count": 0, "unsubscribed_count": 1, "deferred_count": 2, "opened_count": 4,
+			"clicked_count": 1,
 		})
 	}
 	return rows
@@ -278,7 +279,8 @@ func emailStatsResponse(groupBy string, breakdown bool, rows []map[string]any) m
 		"group_by": groupBy, "breakdown": nil,
 		"totals": map[string]any{
 			"reception_count": 7440, "delivered_count": 6696, "bounced_count": 744, "suppressed_count": 0,
-			"complained_count": 3, "deferred_count": 1488, "opened_count": 2976, "clicked_count": 744,
+			"complained_count": 3, "unsubscribed_count": 12, "deferred_count": 1488, "opened_count": 2976,
+			"clicked_count": 744,
 		},
 		"data":       rows,
 		"pagination": map[string]any{"has_more": false},
@@ -325,6 +327,8 @@ func TestGetEmailStatsSendsTheInputs(t *testing.T) {
 	assert.Equal(t, time.Date(2026, 11, 1, 0, 0, 0, 0, time.UTC), out.ToTime)
 	assert.Equal(t, int64(7440), out.Totals.ReceptionCount)
 	assert.Equal(t, int64(3), out.Totals.ComplainedCount)
+	assert.Equal(t, int64(12), out.Totals.UnsubscribedCount)
+	assert.Equal(t, int64(1), out.Buckets[0].UnsubscribedCount)
 	assert.Equal(t, "bWFpbC5leGFtcGxlLmNvbQ==", out.NextCursor)
 	assert.Empty(t, out.Message)
 }
@@ -472,7 +476,7 @@ func TestGetEmailStatsReturnsRowsUpTo500(t *testing.T) {
 func TestGetEmailStatsDescriptionGivesEachCounter(t *testing.T) {
 	for _, counter := range []string{
 		"reception_count", "delivered_count", "bounced_count", "suppressed_count",
-		"complained_count", "deferred_count", "opened_count", "clicked_count",
+		"complained_count", "unsubscribed_count", "deferred_count", "opened_count", "clicked_count",
 	} {
 		assert.Contains(t, emailStatsDescription, counter)
 	}
