@@ -70,6 +70,14 @@ func NewServer(impl *mcp.Implementation, opts Options) (*mcp.Server, error) {
 	server := mcp.NewServer(impl, &mcp.ServerOptions{
 		SchemaCache:  schemaCache,
 		SetCacheable: setToolsListCacheable,
+		// By default the SDK also offers log messages and news of changes to
+		// the tools and resources. This server sends none of them, and a
+		// client that takes the offer of changes holds a connection open to
+		// wait for them.
+		Capabilities: &mcp.ServerCapabilities{
+			Resources: &mcp.ResourceCapabilities{},
+			Tools:     &mcp.ToolCapabilities{},
+		},
 	})
 
 	listed := make(map[string]ToolInfo)
