@@ -144,8 +144,9 @@ func formsTools() []tool {
 		}, "Puts a sign-up form's draft online, after an automated content check, as a public page that anyone "+
 			"can open and send, and in the embed on the user's website; a form that is off is turned on when the "+
 			"draft goes online, and stays off when the publish fails, can't run its check or ends changed. "+
-			"With unsubscribe_page.enabled, the form's lists then use its unsubscribe page, apart from a list "+
-			"whose page another form put online first; a publish without it takes the page away from them. "+
+			"With unsubscribe_page.enabled, the form's lists then use its unsubscribe page, apart from a list of "+
+			"another form whose unsubscribe page went online first; a publish without it takes the page away "+
+			"from them. "+
 			formSendsNote+" The draft "+
 			"goes online at once when nothing that the check reads changed since its last pass; otherwise the "+
 			"check runs first, and nothing announces its end. A publish of content that failed the last check "+
@@ -175,8 +176,10 @@ func formsTools() []tool {
 		}, "Turns a sign-up form off: its page and its embed say that sign-ups are closed, and a publish that "+
 			"runs ends. Confirmation links that were already sent keep working, and turn_on_form puts the "+
 			"published version back online. A form that is off still gives its lists their "+
-			"unsubscribe page; to end that too, publish it with unsubscribe_page.enabled false first and turn it "+
-			"off after that, because a publish turns the form on. A form that a list uses for double opt-in can't "+
+			"unsubscribe page. To end that too, publish the form with unsubscribe_page.enabled false, wait until "+
+			"get_form shows state live and unpublished_changes false, and only then turn it off: a turn off "+
+			"before that ends the publish, and the lists keep the page. That publish puts the whole draft online "+
+			"and turns the form on, so for a form that is off, ask the user first. A form that a list uses for double opt-in can't "+
 			"be turned off; the refusal names the lists, which update_list changes. "+formBusyNote+" Use it only when the user asks "+
 			"to close the form. The result is the form.",
 			turnOffForm),
@@ -436,7 +439,7 @@ func (t formTranslationInput) request() requests.FormTranslationInput {
 // it converts. A nil text is a null of the call, which takes the text back to
 // that of the default unsubscribe page.
 type formUnsubscribePageInput struct {
-	Enabled *bool              `json:"enabled,omitempty" jsonschema:"True: once publish_form puts it online, people who unsubscribe from a list of the form see a page with the form's design, footer links and these texts. A list uses the page of one form, the one that put it online first. False, as on a new form: the form changes no unsubscribe page, and its texts of the page are kept but not shown."`
+	Enabled *bool              `json:"enabled,omitempty" jsonschema:"True: once publish_form puts it online, people who unsubscribe from a list of the form see a page with the form's design, footer links and these texts. A list uses the page of one form: of the forms that have the list and their unsubscribe page online, the one whose page went online first, also when it got the list later. False, as on a new form: the form changes no unsubscribe page, and its texts of the page are kept but not shown."`
 	Texts   map[string]*string `json:"texts,omitempty" jsonschema:"The texts of the page that the form changes in its default language, by key: overline, the line above the heading, where {list} shows the name of the list; heading; button; note, the line under the button; everything, the link that unsubscribes from everything; choices_line, the line above the lists; save, the button that saves the choice of lists; done, the heading after an unsubscribe. Only overline and note can be empty, which hides their line. null takes a text back to that of the account's default unsubscribe page."`
 }
 
@@ -639,7 +642,7 @@ func formTranslationsFrom(translations map[string]responses.FormTranslation) map
 // fields are those of responses.FormUnsubscribePage, in the same order, so it
 // converts.
 type formUnsubscribePageOutput struct {
-	Enabled bool              `json:"enabled" jsonschema:"True when a publish puts the form's design, footer links and texts on the unsubscribe page of the form's lists. A list uses the page of one form, the one that put it online first."`
+	Enabled bool              `json:"enabled" jsonschema:"True when a publish puts the form's design, footer links and texts on the unsubscribe page of the form's lists. A list uses the page of one form: of the forms that have the list and their unsubscribe page online, the one whose page went online first, also when it got the list later."`
 	Texts   map[string]string `json:"texts,omitempty" jsonschema:"The texts that the form changes in its default language, by key; a text that is not here is that of the account's default unsubscribe page, and an empty one hides its line. Missing when the form changes none."`
 }
 

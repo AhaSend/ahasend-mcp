@@ -53,11 +53,11 @@ func formJSON() map[string]any {
 		},
 		"translations": map[string]any{"de": map[string]any{
 			"content": map[string]any{
-				"overline": "", "heading": "Unsere Neuigkeiten", "text": "Eine E-Mail im Monat.", "button": "Anmelden",
-				"consent": "Ja, schickt mir die Neuigkeiten.", "notes": "",
+				"overline": "Newsletter", "heading": "Unsere Neuigkeiten", "text": "Eine E-Mail im Monat.", "button": "Anmelden",
+				"consent": "Ja, schickt mir die Neuigkeiten.", "notes": "Du kannst dich jederzeit abmelden.",
 				"fields": map[string]any{
 					"email":      map[string]any{"label": "E-Mail", "placeholder": "du@example.com"},
-					"field_plan": map[string]any{"label": "Tarif", "placeholder": ""},
+					"field_plan": map[string]any{"label": "Tarif", "placeholder": "Wähle einen"},
 				},
 			},
 			"texts": map[string]any{
@@ -156,10 +156,7 @@ func TestFormTools(t *testing.T) {
 				assert.NotContains(t, out["design"], "image", "a missing picture is left out")
 				assert.Equal(t, float64(8), field(t, out, "design.corners"))
 				assert.Equal(t, "Confirm your sign-up", field(t, out, "texts.email_subject"))
-				assert.Equal(t, "Ja, schickt mir die Neuigkeiten.", field(t, out, "translations.de.content.consent"))
-				assert.Equal(t, "Tarif", field(t, out, "translations.de.content.fields.field_plan.label"))
-				assert.Equal(t, "Bitte bestätigen", field(t, out, "translations.de.texts.email_subject"))
-				assert.Equal(t, map[string]any{"done": "Bis bald"}, field(t, out, "translations.de.unsubscribe_page.texts"))
+				assert.Equal(t, formJSON()["translations"], out["translations"], "each text of a language is where the API has it")
 				assert.Equal(t, map[string]any{
 					"enabled": true, "texts": map[string]any{"heading": "Leave our news?", "note": ""},
 				}, out["unsubscribe_page"], "an empty text of the page hides its line, so it is kept")

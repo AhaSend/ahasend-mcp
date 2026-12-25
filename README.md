@@ -181,10 +181,12 @@ a language in `translations` removes it.
 
 `unsubscribe_page` is the unsubscribe page of the form's lists. With
 `enabled`, the next publish gives that page the form's design, footer links
-and texts; a list uses the page of one form, the one that put it online
-first. A text that the form leaves out is that of the account's default
-unsubscribe page, and `null` for a text in `update_form` takes it back to
-that one. The default unsubscribe page is edited in the dashboard.
+and texts. A list uses the page of one form: of the forms that have the list
+and their unsubscribe page online, the one whose page went online first,
+also when it got the list later. A text that the form leaves out is that of
+the account's default unsubscribe page, and `null` for a text in
+`update_form` takes it back to that one. The default unsubscribe page is
+edited in the dashboard.
 
 `list_form_signups` returns the people who signed up with a form, and the
 contacts that the API added to a list with double opt-in that uses the form.
