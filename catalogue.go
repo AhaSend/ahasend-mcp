@@ -122,10 +122,15 @@ func newTool[In, Out any](info ToolInfo, description string, h handlerFunc[In, O
 		info:        info,
 		description: description,
 		add: func(s *mcp.Server, t *mcp.Tool, env *toolEnv) {
-			mcp.AddTool(s, t, func(ctx context.Context, _ *mcp.CallToolRequest, in In) (*mcp.CallToolResult, Out, error) {
+			mcp.AddTool(s, t, func(ctx context.Context, req *mcp.CallToolRequest, in In) (*mcp.CallToolResult, Out, error) {
+				var zero Out
+				if f, ok := any(in).(filtered); ok {
+					if err := refuseEmptyFilters(req.Params.Arguments, f.filters()); err != nil {
+						return nil, zero, toolErrorFor(info, err)
+					}
+				}
 				out, err := h(ctx, env, in)
 				if err != nil {
-					var zero Out
 					return nil, zero, toolErrorFor(info, err)
 				}
 				return nil, out, nil

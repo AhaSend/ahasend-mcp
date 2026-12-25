@@ -1,6 +1,7 @@
 package ahasendmcp
 
 import (
+	"encoding/json"
 	"errors"
 	"fmt"
 	"net/http"
@@ -69,6 +70,36 @@ func parseOptionalID(field, value string) (*uuid.UUID, error) {
 		return nil, err
 	}
 	return &id, nil
+}
+
+// filtered is the input of a list tool whose filters must have a value when a
+// call names them.
+type filtered interface {
+	// filters gives the names of the inputs that narrow the list.
+	filters() []string
+}
+
+// refuseEmptyFilters refuses a call whose arguments name a filter with null or
+// an empty text. The decoded input can't tell such a filter from one that is
+// not there: the call would read every item, and the agent would take them for
+// those that it asked for.
+func refuseEmptyFilters(arguments json.RawMessage, filters []string) error {
+	var given map[string]any
+	if len(arguments) > 0 {
+		if err := json.Unmarshal(arguments, &given); err != nil {
+			return invalidInput("the arguments are not a JSON object.")
+		}
+	}
+	for _, name := range filters {
+		value, ok := given[name]
+		if !ok {
+			continue
+		}
+		if text, isText := value.(string); value == nil || (isText && strings.TrimSpace(text) == "") {
+			return invalidInput("%s is empty. Give it a value, or leave %s out to filter by nothing.", name, name)
+		}
+	}
+	return nil
 }
 
 // toolErrorFrom turns an error from a tool handler into a toolError with a

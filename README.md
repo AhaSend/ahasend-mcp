@@ -2,9 +2,10 @@
 
 A Go module with [MCP](https://modelcontextprotocol.io) tools for AhaSend.
 With these tools, an AI agent can send email, find out why an email failed,
-send contact events, read consent records, and manage domains, templates,
-contacts, contact fields, lists, sign-up forms, campaigns, automations,
-webhooks, routes, suppressions, SMTP credentials and sub-accounts.
+send contact events, read sign-ups and consent records, and manage domains,
+templates, contacts, contact fields, lists, sign-up forms, campaigns,
+automations, webhooks, routes, suppressions, SMTP credentials and
+sub-accounts.
 
 Each tool calls the AhaSend v2 API through
 [ahasend-go](https://github.com/AhaSend/ahasend-go). The API key's scopes
@@ -69,7 +70,7 @@ picks scopes.
 | `diagnostics` | `list_messages`, `get_message`, `diagnose_message`, `get_deliverability_stats`, `get_bounce_stats`, `get_delivery_time_stats`, `get_email_stats` |
 | `domains` | `list_domains`, `get_domain`, `add_domain`, `check_domain_dns`, `update_domain`, `delete_domain` |
 | `templates` | `list_templates`, `get_template`, `get_published_template`, `create_template`, `update_template`, `delete_template`, `discard_template_draft`, `publish_template`, `list_template_versions`, `get_template_version`, `restore_template_version`, `list_campaign_templates`, `get_campaign_template`, `create_campaign_template`, `update_campaign_template`, `delete_campaign_template` |
-| `audience` | `list_contacts`, `get_contact`, `create_contact`, `upsert_contacts`, `update_contact`, `delete_contact`, `list_contact_lists`, `list_lists`, `get_list`, `create_list`, `update_list`, `delete_list`, `list_list_contacts`, `add_contacts_to_list`, `upsert_list_contact`, `remove_contact_from_list`, `list_segments`, `get_segment`, `create_segment`, `update_segment`, `delete_segment`, `preview_segment`, `list_segment_contacts`, `list_contact_segments`, `list_contact_fields`, `create_contact_field`, `update_contact_field`, `delete_contact_field`, `list_forms`, `get_form`, `create_form`, `update_form`, `publish_form`, `turn_on_form`, `turn_off_form`, `delete_form`, `list_consent_records`, `get_consent_record` |
+| `audience` | `list_contacts`, `get_contact`, `create_contact`, `upsert_contacts`, `update_contact`, `delete_contact`, `list_contact_lists`, `list_lists`, `get_list`, `create_list`, `update_list`, `delete_list`, `list_list_contacts`, `add_contacts_to_list`, `upsert_list_contact`, `remove_contact_from_list`, `list_segments`, `get_segment`, `create_segment`, `update_segment`, `delete_segment`, `preview_segment`, `list_segment_contacts`, `list_contact_segments`, `list_contact_fields`, `create_contact_field`, `update_contact_field`, `delete_contact_field`, `list_forms`, `get_form`, `create_form`, `update_form`, `publish_form`, `turn_on_form`, `turn_off_form`, `delete_form`, `list_form_signups`, `list_consent_records`, `get_consent_record` |
 | `campaigns` | `list_campaigns`, `get_campaign`, `create_campaign`, `update_campaign`, `delete_campaign`, `duplicate_campaign`, `send_campaign_test`, `send_campaign`, `schedule_campaign`, `unschedule_campaign`, `get_campaign_stats`, `list_campaign_recipients` |
 | `automations` | `list_automations`, `get_automation`, `create_automation`, `update_automation`, `delete_automation`, `publish_automation`, `pause_automation`, `resume_automation`, `stop_automation`, `cancel_automation_runs`, `list_automation_versions`, `get_automation_stats`, `preview_automation`, `simulate_automation`, `list_automation_runs`, `get_automation_run`, `list_contact_automation_runs`, `start_automation_test_run`, `skip_automation_run_wait`, `send_automation_run_event`, `cancel_automation_run`, `send_event`, `list_events`, `list_event_names`, `get_event_name`, `save_event_name`, `delete_event_name` |
 | `management` | `get_account`, `list_webhooks`, `get_webhook`, `create_webhook`, `update_webhook`, `delete_webhook`, `list_routes`, `get_route`, `create_route`, `update_route`, `delete_route`, `list_suppressions`, `add_suppression`, `remove_suppression`, `list_smtp_credentials`, `get_smtp_credential`, `delete_smtp_credential`, `list_sub_accounts`, `get_sub_account`, `create_sub_account`, `update_sub_account`, `get_sub_account_usage` |
@@ -87,8 +88,10 @@ also need `automations:read`. `preview_automation`,
 `contacts:read`.
 
 The form endpoints have their own scopes, `forms:read`, `forms:write` and
-`forms:delete`. The consent record endpoints, and so `list_consent_records`
-and `get_consent_record`, need only `contacts:read`.
+`forms:delete`. `list_form_signups` needs `contacts:read` as well as
+`forms:read`, because it returns people's addresses. The consent record
+endpoints, and so `list_consent_records` and `get_consent_record`, need only
+`contacts:read`.
 
 List tools return 20 items by default and at most 100;
 `list_automation_versions` returns 10 versions by default and at most 20.
@@ -96,8 +99,8 @@ Pass the returned cursor to get the next page.
 
 There are no tools to create API keys or SMTP credentials, change account
 settings, billing or team members, remove all suppressions, delete or
-suspend sub-accounts, send events in batches, upload pictures for forms, or
-delete consent records.
+suspend sub-accounts, send events in batches, upload pictures for forms,
+edit the default unsubscribe page, or delete consent records.
 
 ## Simple Editor designs and AhaML
 
@@ -165,12 +168,43 @@ opt-in needs a paid plan. A call that turns it on makes the form keep the
 label of the connection's API key as the one that turned it on; a form that
 has it already keeps its earlier one.
 
+A form has a default language, `language`, and up to nine others in
+`translations`, by language code. Visitors see it in the language of their
+browser when the form has it, else in the default language. What
+`create_form` leaves out comes from the account's default unsubscribe page
+and from AhaSend's texts in the form's language. A language that is added
+starts with AhaSend's texts too, not with a translation of the form's own,
+but `overline` and `notes` start empty, and a contact field starts with the
+texts of the default language. In `update_form`, a new `language` makes that
+language the default, after adding it when the form lacks it, and `null` for
+a language in `translations` removes it.
+
+`unsubscribe_page` is the unsubscribe page of the form's lists. With
+`enabled`, the next publish gives that page the form's design, footer links
+and texts. A list uses the page of one form: of the forms that have the list
+and their unsubscribe page online, the one whose page went online first,
+also when it got the list later. A text that the form leaves out is that of
+the account's default unsubscribe page, and `null` for a text in
+`update_form` takes it back to that one. The default unsubscribe page is
+edited in the dashboard.
+
+`list_form_signups` returns the people who signed up with a form, and the
+contacts that the API added to a list with double opt-in that uses the form.
+A sign-up is `waiting` until the person confirms, for at most 21 days, after
+which it is deleted; `joined` while the consent holds for one of its lists;
+and `ended` once it ended for each of them. Each comes with its last
+confirmation email, and the reason when that did not go out. The consent
+record of a sign-up that is not `waiting` has the same ID.
+
 A consent record is the proof that a person agreed to get email: the
 address, the lists, the exact consent text, and the times and IP addresses
 of the sign-up and the confirmation. `list_consent_records` and
-`get_consent_record` read them, also those of deleted contacts. They are
-deleted on the consent records page of the dashboard, or on their own after
-their `kept_until`.
+`get_consent_record` read them, also those of deleted contacts, lists and
+forms. `list_consent_records` filters by address, contact, list, form and
+the time of the sign-up. A filter that is empty or `null` is refused, as in
+`list_form_signups`, so that a filter without a value never returns the
+records of the whole account. The records are deleted on the consent records
+page of the dashboard, or on their own after their `kept_until`.
 
 ## Safety rules
 
@@ -233,9 +267,9 @@ received email. When it is on, received messages are marked
 `untrusted: true`.
 
 **Sign-up data is typed by strangers.** Anyone can send a public form, so
-contacts and consent records that come from forms hold text that strangers
-typed, such as names, field values and `page_url`. Treat it as untrusted
-text, like received email.
+contacts, sign-ups and consent records that come from forms hold text that
+strangers typed, such as addresses, names, field values and `page_url`. Treat
+it as untrusted text, like received email.
 
 ## Errors
 

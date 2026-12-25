@@ -137,6 +137,7 @@ func TestCatalogueScopesAndAnnotations(t *testing.T) {
 		{"turn_on_form", ToolsetAudience, []string{"forms:write"}, writeOpen},
 		{"turn_off_form", ToolsetAudience, []string{"forms:write"}, destructive},
 		{"delete_form", ToolsetAudience, []string{"forms:delete"}, destructive},
+		{"list_form_signups", ToolsetAudience, []string{"forms:read", "contacts:read"}, read},
 		{"list_consent_records", ToolsetAudience, []string{"contacts:read"}, read},
 		{"get_consent_record", ToolsetAudience, []string{"contacts:read"}, read},
 		{"list_campaigns", ToolsetCampaigns, []string{"campaigns:read"}, read},
