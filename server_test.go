@@ -180,6 +180,17 @@ func TestToolsListIsCacheablePrivately(t *testing.T) {
 	assert.Equal(t, 300000, res.TTLMs)
 }
 
+// A client that is offered news of changes to the tools or resources holds a
+// connection open to wait for it, and this server never sends any.
+func TestServerOffersNoNewsOfChanges(t *testing.T) {
+	cs := connect(t, testOptions(t, newFakeAPI(t)))
+
+	require.Equal(t, &mcp.ServerCapabilities{
+		Resources: &mcp.ResourceCapabilities{ListChanged: false},
+		Tools:     &mcp.ToolCapabilities{ListChanged: false},
+	}, cs.InitializeResult().Capabilities)
+}
+
 func TestListedToolsCarryTitlesAnnotationsAndSchemas(t *testing.T) {
 	cs := connect(t, testOptions(t, newFakeAPI(t)))
 	res, err := cs.ListTools(context.Background(), nil)
